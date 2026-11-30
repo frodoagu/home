@@ -1,0 +1,260 @@
+# HA package: the Xiaomi S40 Pro robot vacuum (xiaomi.vacuum.ov71gl). Xiaomi
+# Miot drives it over local miIO (host/token, no Xiaomi account), and
+# `vacuum.aspiradora` is its only visible entity: the other aspiradora_* ones
+# are hidden in the entity registry and live on the "Aspiradora" dashboard.
+# See docs/home-assistant.md#robot-vacuum.
+#
+# ────────────────────────────────────────────────────────────────────────────
+# CLEANING WHILE NOBODY IS HOME. The robot starts when all of these hold:
+#   - binary_sensor.casa_ocupada has been off for 15 min (neither Fede's nor
+#     Irupé's phone on Pi-hole, presencia.yaml);
+#   - it's 08:00-21:00. Both phones can go quiet long enough to read "away"
+#     overnight, and the robot must not start at 3 AM on a sleeping house;
+#   - somebody was home since the last clean: `aspiradora_pendiente` turns on
+#     when the house empties and off when any clean starts, so a long trip
+#     cleans once, not every morning;
+#   - it hasn't cleaned today, whoever started it: the robot's own last-clean
+#     time, so a run from the app or the dashboard counts too;
+#   - it's on its base, `aspiradora_automatica` is on and the presence
+#     simulation isn't paused (that pause means somebody HA can't see is home:
+#     kids with a babysitter, guests).
+# It checks when the house empties, at 08:00 (a house that emptied before the
+# window opened) and when the robot has been back on its base 5 min (it was
+# off the base when the house emptied). It cleans with the robot's own
+# settings (mode, suction, passes), set on the dashboard or in the app.
+# ────────────────────────────────────────────────────────────────────────────
+
+# No `initial`: the state is restored across restarts, and a brand-new helper
+# starts off.
+input_boolean:
+  aspiradora_automatica:
+    name: Aspiradora - limpiar cuando no hay nadie
+    icon: mdi:robot-vacuum
+  aspiradora_pendiente:
+    name: Aspiradora - hay que limpiar
+    icon: mdi:broom
+
+template:
+  - binary_sensor:
+      - name: Aspiradora limpiando
+        unique_id: aspiradora_limpiando
+        default_entity_id: binary_sensor.aspiradora_limpiando
+        icon: mdi:robot-vacuum
+        state: "{{ is_state('vacuum.aspiradora', 'cleaning') }}"
+        availability: "{{ has_value('vacuum.aspiradora') }}"
+
+  - sensor:
+      # The robot's status code (MIoT 2.2), in Spanish. The integration's own
+      # status sensor stays in English: Xiaomi's translation skips half the
+      # codes, "aspirando y trapeando" among them.
+      - name: Aspiradora estado
+        unique_id: aspiradora_estado
+        default_entity_id: sensor.aspiradora_estado
+        icon: mdi:robot-vacuum
+        state: >-
+          {%- set estados = {
+            1: 'En espera', 2: 'Cargando', 3: 'Cargando para seguir',
+            4: 'Aspirando', 5: 'En pausa', 6: 'Volviendo a la base',
+            7: 'Yendo a lavar la mopa', 8: 'Control remoto', 9: 'Cargada',
+            10: 'Armando el mapa', 11: 'Actualizando', 12: 'La base está trabajando',
+            13: 'Cargando para seguir', 14: 'La base está trabajando', 15: 'Error',
+            16: 'Aspirando y trapeando', 17: 'Trapeando', 18: 'Mapa en pausa',
+            19: 'Volviendo a cargar', 20: 'Lavando la mopa',
+            21: 'Volviendo después de mapear', 22: 'La base se está limpiando',
+            23: 'La base terminó de limpiarse', 24: 'Volviendo a la base',
+          } %}
+          {{- estados.get(state_attr('vacuum.aspiradora', 'vacuum.status') | int(0), 'Desconocido') }}
+        availability: "{{ has_value('vacuum.aspiradora') }}"
+
+      # When the last clean started, from the robot (MIoT 2.17), so a clean
+      # from the app counts as much as one from HA.
+      - name: Aspiradora última limpieza
+        unique_id: aspiradora_ultima_limpieza
+        default_entity_id: sensor.aspiradora_ultima_limpieza
+        device_class: timestamp
+        icon: mdi:calendar-check
+        state: "{{ (state_attr('vacuum.aspiradora', 'vacuum.last_clean_time') | int(0)) | as_datetime }}"
+        availability: "{{ state_attr('vacuum.aspiradora', 'vacuum.last_clean_time') | int(0) > 0 }}"
+
+      # Lifetime totals from the robot's clean record (MIoT 10.3), for
+      # Grafana's per-day and per-range figures. The record keeps area in
+      # thousandths of a m² (a clean whose 2.6 cleaning-area reads 3566 is
+      # 35670 here, i.e. 35.67 m²) and time in minutes.
+      - name: Aspiradora limpiezas
+        unique_id: aspiradora_limpiezas
+        default_entity_id: sensor.aspiradora_limpiezas
+        icon: mdi:counter
+        state_class: total_increasing
+        state: "{{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_count }}"
+        availability: &registro >-
+          {{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') or '') is search('"total_count"') }}
+      - name: Aspiradora superficie limpiada
+        unique_id: aspiradora_superficie_limpiada
+        default_entity_id: sensor.aspiradora_superficie_limpiada
+        icon: mdi:texture-box
+        device_class: area
+        unit_of_measurement: m²
+        state_class: total_increasing
+        state: "{{ ((state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_area / 1000) | round(1) }}"
+        availability: *registro
+      - name: Aspiradora tiempo limpiando
+        unique_id: aspiradora_tiempo_limpiando
+        default_entity_id: sensor.aspiradora_tiempo_limpiando
+        icon: mdi:timer-outline
+        device_class: duration
+        unit_of_measurement: min
+        state_class: total_increasing
+        state: "{{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_time }}"
+        availability: *registro
+
+automation:
+  - id: aspiradora_casa_vacia
+    alias: Aspiradora - Limpiar cuando queda la casa vacía
+    description: >-
+      Cuando no queda nadie en casa (ni el celular de Fede ni el de Irupé en el
+      Wi-Fi) durante 15 minutos, entre las 8 y las 21, arranca la aspiradora.
+      Una vez por día, y solo si alguien estuvo en casa desde la última limpieza.
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.casa_ocupada
+        from: "on"
+        to: "off"
+        for: "00:15:00"
+      - platform: time
+        at: "08:00:00"
+      - platform: state
+        entity_id: vacuum.aspiradora
+        to: docked
+        for: "00:05:00"
+    condition:
+      - condition: state
+        entity_id: binary_sensor.casa_ocupada
+        state: "off"
+        for: "00:15:00"
+      - condition: time
+        after: "08:00:00"
+        before: "21:00:00"
+      - condition: state
+        entity_id:
+          - input_boolean.aspiradora_automatica
+          - input_boolean.aspiradora_pendiente
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.simulacion_presencia_pausa
+        state: "off"
+      - condition: state
+        entity_id: vacuum.aspiradora
+        state: docked
+      - condition: template
+        value_template: >-
+          {{ states('sensor.aspiradora_ultima_limpieza') | as_datetime(as_datetime(0)) < today_at() }}
+    action:
+      - action: vacuum.start
+        target:
+          entity_id: vacuum.aspiradora
+    mode: single
+
+  # `from: "on"` / `from: "off"`: an unavailable sensor (HA or Pi-hole
+  # restarting) is neither a departure nor a clean.
+  - id: aspiradora_pendiente
+    alias: Aspiradora - Anotar que hay que limpiar
+    description: >-
+      Cuando la casa queda vacía, anota que hubo gente desde la última limpieza.
+      La primera limpieza que arranque, de donde sea, lo borra.
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.casa_ocupada
+        from: "on"
+        to: "off"
+        id: salieron
+      - platform: state
+        entity_id: binary_sensor.aspiradora_limpiando
+        from: "off"
+        to: "on"
+        id: limpio
+    action:
+      - action: "input_boolean.turn_{{ 'on' if trigger.id == 'salieron' else 'off' }}"
+        target:
+          entity_id: input_boolean.aspiradora_pendiente
+    mode: queued
+
+  - id: aspiradora_trabada
+    alias: Aspiradora - Avisar si se traba
+    description: >-
+      Si la aspiradora queda en error un minuto (atascada, sin agua, con algo
+      enredado), avisa al celular de Fede.
+    trigger:
+      - platform: state
+        entity_id: vacuum.aspiradora
+        to: error
+        for: "00:01:00"
+    action:
+      - action: script.avisar_celu
+        data:
+          titulo: Aspiradora
+          mensaje: >-
+            Se trabó{{ ' y no hay nadie en casa' if is_state('binary_sensor.casa_ocupada', 'off') else '' }}
+            (código {{ state_attr('vacuum.aspiradora', 'vacuum.fault') }}). Fijate en la app qué le pasa.
+          extras:
+            channel: Aspiradora
+            importance: high
+            notification_icon: mdi:robot-vacuum-alert
+            tag: aspiradora
+    mode: single
+
+# Option labels in Spanish. Xiaomi Miot looks each option's English text up
+# under `<service>.<property>` (lowercase) and maps the Spanish one back when it
+# writes. The status is left alone: the integration reads it to set the vacuum
+# entity's state.
+xiaomi_miot:
+  translations:
+    vacuum.sweep_mop_type:
+      sweep: Aspirar
+      mop: Trapear
+      sweep mop: Aspirar y trapear
+      sweep before mopping: Aspirar y después trapear
+    vacuum.mode:
+      silent: Silenciosa
+      basic: Normal
+      strong: Fuerte
+      full speed: Máxima
+    vacuum.clean_times:
+      one time: Una pasada
+      two time: Dos pasadas
+      three time: Tres pasadas
+    vacuum.mop_water_output_level:
+      "off": Sin agua
+      level1: Poca
+      level2: Media
+      level3: Mucha
+    vacuum.sweep_route:
+      quick: Rápido
+      daily: Normal
+      careful: Minucioso
+    vacuum.drying_time:
+      2 hours: 2 horas
+      3 hours: 3 horas
+      4 hours: 4 horas
+    vacuum.dust_arrest_frequency:
+      once: Una vez
+      twice: Dos veces
+      triple: Tres veces
+    vacuum.carpet_cleaning_method:
+      self adaption: Automático
+      avoid: Esquivarlas
+      ignore: Ignorarlas
+      span: Pasar por encima
+    vacuum.obstacle_avoidance_strategy:
+      less collisions: Menos choques
+      high coverage: Más cobertura
+    vacuum.water_output_for_washing_mop:
+      deep: A fondo
+      daily: Normal
+      save water: Ahorrando agua
+    vacuum.frequency_mop_wash:
+      by room: Por ambiente
+      by area: Por superficie
+      by time: Por tiempo
+    vacuum.mop_outer_swing_frequency:
+      7 sweeps: Cada 7 limpiezas
+      every time: Siempre

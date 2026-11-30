@@ -176,6 +176,10 @@ dashboards:
       title: "Lavasecarropas"
       icon: "mdi:washing-machine"
       file: lavasecarropas.yaml
+    - urlPath: aspiradora-panel
+      title: "Aspiradora"
+      icon: "mdi:robot-vacuum"
+      file: aspiradora.yaml
 
 # Resource requests/limits – tune for RPi
 #

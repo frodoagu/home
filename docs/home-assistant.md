@@ -47,7 +47,7 @@ way to add config-as-code alongside it (a previous attempt to own the whole
 How it works:
 
 - YAML files under [`charts/home-assistant/packages/`](../charts/home-assistant/packages/)
-  (`chicos.yaml`, `climate.yaml`, `gas.yaml`, `lavarropas.yaml`,
+  (`aspiradora.yaml`, `chicos.yaml`, `climate.yaml`, `gas.yaml`, `lavarropas.yaml`,
   `luces_adentro.yaml`, `luces_afuera.yaml`, `luces_bano.yaml`, `luces_colores.yaml`, `luces_llave.yaml`,
   `presencia.yaml`, `salud.yaml`, `simulacion_presencia.yaml`, `tv.yaml`, `velador_dormitorio.yaml`,
   `weather.yaml`) are globbed into a ConfigMap
@@ -94,7 +94,7 @@ anymore — they're no longer there.
 
 ## Versioned dashboards
 
-The three custom dashboards are **YAML mode**, read from git:
+The custom dashboards are **YAML mode**, read from git:
 [`charts/home-assistant/dashboards/`](../charts/home-assistant/dashboards/) is
 mounted read-only at `/config/dashboards` and registered through a single line the
 init container appends to `configuration.yaml`:
@@ -1145,16 +1145,41 @@ The robot itself still talks to Xiaomi's **`us`** cloud (`us.ots.io.mi.com`; the
 Argentine account lives there) for the Mi Home app, maps and firmware, so map and
 room editing stay in the app.
 
-The entities are `*.xiaomi_ov71gl_279a_*`. The main one,
-`vacuum.xiaomi_ov71gl_279a_robot_cleaner`, is named "Aspiradora Robot" with the
-alias "Aspiradora", which Google Assistant takes as a nickname. The 19
-configuration switches (carpet, detergent, do-not-disturb…) are hidden in the
-entity registry: Google Assistant exposes every `switch` that isn't hidden, so
-Google Home would list them all. They still work from the device page.
+The entities were renamed to `*.aspiradora_*` (`vacuum.aspiradora` is the
+robot; the two brush pairs are `main_brush_*` and `side_brush_*`), and every one
+but `vacuum.aspiradora` is hidden in the entity registry. Google Assistant
+exposes every `switch` and `sensor` that isn't hidden, so Google Home would list
+the ~20 setting switches; hidden, they leave the device page tidy and still work
+on the **Aspiradora** dashboard (`dashboards/aspiradora.yaml`). The robot is
+named "Aspiradora Robot" with the alias "Aspiradora", which Google takes as a
+nickname.
+
+[`packages/aspiradora.yaml`](../charts/home-assistant/packages/aspiradora.yaml)
+adds:
+
+- **Cleaning while nobody is home.** 15 min after `binary_sensor.casa_ocupada`
+  goes off, 08:00-21:00, at most once a day and only when somebody was home
+  since the last clean (`input_boolean.aspiradora_pendiente`), so a long trip
+  cleans once. The window is not cosmetic: both phones can read "away" overnight
+  (see [Presence](#presence)). `input_boolean.aspiradora_automatica` turns it
+  off; a paused presence simulation (somebody home that the phones don't show)
+  holds it too. "Cleaned today" is the robot's own last-clean time, so a run
+  from the app counts.
+- **A push when it gets stuck** (`vacuum.aspiradora` in `error` for a minute).
+- **Spanish labels.** `sensor.aspiradora_estado` maps the status code, and the
+  `xiaomi_miot: translations` block renames the select options; Xiaomi Miot maps
+  them back when writing. The status itself isn't translated there, since the
+  integration reads it to set the vacuum's state.
+- **Totals for Grafana**: `sensor.aspiradora_limpiezas`,
+  `_superficie_limpiada` (m²) and `_tiempo_limpiando` (min), `total_increasing`
+  from the robot's lifetime clean record (MIoT 10.3, area in thousandths of a
+  m²), plus `binary_sensor.aspiradora_limpiando`. The `vacuum` domain has no
+  Prometheus series of its own.
 
 > Fresh-PVC recovery: install Xiaomi Miot from the Marketplace, restart, add it
-> as *host/token* with `aspiradora.lan` and the token, then hide the switches and
-> set the name and alias again. The token comes from
+> as *host/token* with `aspiradora.lan` and the token, then rename the entities
+> to `*.aspiradora_*`, hide all but the vacuum, set its name and alias, and turn
+> `input_boolean.aspiradora_automatica` on. The token comes from
 > [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)
 > (server `us`) and changes whenever the robot is paired again in Mi Home.
 

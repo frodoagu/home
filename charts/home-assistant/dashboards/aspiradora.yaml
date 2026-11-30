@@ -1,0 +1,442 @@
+views:
+- title: Aspiradora
+  path: principal
+  icon: mdi:robot-vacuum
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Ahora
+      icon: mdi:robot-vacuum
+      heading_style: subtitle
+    - type: tile
+      entity: vacuum.aspiradora
+      name: Aspiradora
+      features_position: bottom
+      features:
+      - type: vacuum-commands
+        commands:
+        - start_pause
+        - stop
+        - return_home
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: sensor.aspiradora_estado
+      name: Estado
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.aspiradora_battery_level
+      name: Batería
+      grid_options:
+        columns: 6
+    - type: markdown
+      content: |
+        {%- macro m2(x) %}{{ '%.1f' | format(x) | replace('.', ',') }}{% endmacro %}
+        {%- set t = states('sensor.aspiradora_ultima_limpieza') | as_datetime(none) %}
+        {%- set area = states('sensor.aspiradora_cleaning_area') | float(0) / 100 %}
+        {%- set mins = (states('sensor.aspiradora_cleaning_time') | float(0) / 60) | round | int %}
+        {%- set progreso = state_attr('vacuum.aspiradora', 'vacuum.cleaning_progress') | int(-1) %}
+        {%- if is_state('binary_sensor.aspiradora_limpiando', 'on') %}
+        🧹 **Limpiando:** {{ m2(area) }} m² en {{ mins }} min{{ ' · va por el ' ~ progreso ~ ' %' if progreso >= 0 else '' }}
+        {%- elif t %}
+        {%- set dias = (now().date() - (t | as_local).date()).days %}
+        ✅ **Última limpieza:** {{ 'hoy' if dias == 0 else ('ayer' if dias == 1 else 'el ' ~ (t | as_local).strftime('%d/%m')) }} a las {{ (t | as_local).strftime('%H:%M') }} · {{ m2(area) }} m² en {{ mins }} min
+        {%- endif %}
+        {%- if is_state('vacuum.aspiradora', 'error') %}
+
+        ⚠️ **Está trabada** (código {{ state_attr('vacuum.aspiradora', 'vacuum.fault') }}). Fijate en la app qué le pasa.
+        {%- endif %}
+        {%- if state_attr('vacuum.aspiradora', 'vacuum.water_tank_status') == 1 %}
+
+        🚰 **Falta agua limpia** en la base.
+        {%- endif %}
+        {%- if state_attr('vacuum.aspiradora', 'vacuum.sewage_tank_status') == 1 %}
+
+        🪣 **Hay que vaciar el agua sucia** de la base.
+        {%- endif %}
+      grid_options:
+        columns: 12
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Limpiar
+      icon: mdi:play-circle-outline
+      heading_style: subtitle
+    - type: button
+      name: Aspirar y trapear
+      icon: mdi:robot-vacuum
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_sweep_mop
+      grid_options:
+        columns: 6
+    - type: button
+      name: Solo aspirar
+      icon: mdi:robot-vacuum-variant
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_only_sweep
+      grid_options:
+        columns: 6
+    - type: button
+      name: Solo trapear
+      icon: mdi:water
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_mop
+      grid_options:
+        columns: 6
+    - type: button
+      name: Volver a la base
+      icon: mdi:home-import-outline
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_stop_and_gocharge
+      grid_options:
+        columns: 6
+    - type: entities
+      title: Cómo limpia
+      entities:
+      - entity: select.aspiradora_sweep_mop_type
+        name: Modo (▶ y automático)
+      - entity: select.aspiradora_mode
+        name: Succión
+      - entity: select.aspiradora_mop_water_output_level
+        name: Agua para trapear
+      - entity: select.aspiradora_clean_times
+        name: Pasadas
+      - entity: select.aspiradora_sweep_route
+        name: Recorrido
+      grid_options:
+        columns: 12
+    - type: button
+      name: ¿Dónde está?
+      icon: mdi:map-marker-question-outline
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_identify
+      grid_options:
+        columns: 12
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Automático
+      icon: mdi:home-export-outline
+      heading_style: subtitle
+    - type: entities
+      entities:
+      - entity: input_boolean.aspiradora_automatica
+        name: Limpiar cuando no hay nadie
+      state_color: true
+      grid_options:
+        columns: 12
+    - type: markdown
+      content: |
+        Cuando no queda nadie en casa (ni el celu de Fede ni el de Irupé en el
+        Wi-Fi) durante **15 minutos**, entre las **8 y las 21**, arranca sola
+        con el modo de arriba. Limpia **una vez por día** como mucho, y solo si
+        alguien estuvo en casa desde la última vez: en un viaje largo limpia el
+        primer día y después no. Si se quedan en casa personas que los celus no
+        muestran (los chicos con niñera, visitas), pausá la simulación de presencia y
+        tampoco arranca.
+
+        {% set t = states('sensor.aspiradora_ultima_limpieza') | as_datetime(none) -%}
+        {%- if is_state('input_boolean.aspiradora_automatica', 'off') -%}
+        👉 Está apagado: no arranca sola.
+        {%- elif is_state('binary_sensor.aspiradora_limpiando', 'on') -%}
+        👉 Está limpiando ahora.
+        {%- elif t and t >= today_at() -%}
+        👉 Hoy ya limpió (a las {{ (t | as_local).strftime('%H:%M') }}): la próxima, mañana.
+        {%- elif is_state('input_boolean.simulacion_presencia_pausa', 'on') -%}
+        👉 La simulación de presencia está pausada: no arranca.
+        {%- elif not is_state('binary_sensor.casa_ocupada', 'off') -%}
+        👉 Hay gente en casa: arranca 15 minutos después de que se vayan todos.
+        {%- elif is_state('input_boolean.aspiradora_pendiente', 'off') -%}
+        👉 La casa está vacía, pero nadie estuvo desde la última limpieza: no hace falta.
+        {%- elif now().hour >= 21 -%}
+        👉 La casa está vacía: si sigue así, arranca mañana a las 8.
+        {%- elif now().hour < 8 -%}
+        👉 La casa está vacía: si sigue así, arranca a las 8.
+        {%- elif not is_state('vacuum.aspiradora', 'docked') -%}
+        👉 La casa está vacía: arranca cuando vuelva a la base.
+        {%- else -%}
+        👉 La casa está vacía: arranca en cuanto se cumplan los 15 minutos.
+        {%- endif %}
+      grid_options:
+        columns: 12
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Base
+      icon: mdi:home-variant-outline
+      heading_style: subtitle
+    - type: button
+      name: Vaciar el depósito
+      icon: mdi:delete-empty-outline
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_dust_arrest
+      grid_options:
+        columns: 4
+    - type: button
+      name: Lavar la mopa
+      icon: mdi:water-sync
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_mop_wash
+      grid_options:
+        columns: 4
+    - type: button
+      name: Cortar el secado
+      icon: mdi:fan-off
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_stop_dry
+      grid_options:
+        columns: 4
+    - type: markdown
+      content: |
+        {%- set secado = state_attr('vacuum.aspiradora', 'vacuum.drying_progress') | int(0) %}
+        🧽 **Mopa:** {{ 'puesta' if is_state('binary_sensor.aspiradora_mop_status', 'on') else 'sacada' }}
+        {%- if secado > 0 %} · 💨 secándose ({{ secado }} %, faltan {{ state_attr('vacuum.aspiradora', 'vacuum.dry_left_time') | int(0) }} min){% endif %}
+
+        🗑️ **Vaciado automático:** {{ 'sí' if is_state('switch.aspiradora_auto_dust_arrest', 'on') else 'no' }} · **Secado automático:** {{ 'sí, ' ~ states('select.aspiradora_drying_time') if is_state('switch.aspiradora_auto_mop_dry', 'on') else 'no' }}
+      grid_options:
+        columns: 12
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Repuestos
+      icon: mdi:wrench-clock
+      heading_style: subtitle
+    - type: markdown
+      content: |
+        {%- set partes = [
+          ('Cepillo principal', 'sensor.aspiradora_main_brush_life_level', states('sensor.aspiradora_main_brush_left_time')),
+          ('Cepillo lateral', 'sensor.aspiradora_side_brush_life_level', states('sensor.aspiradora_side_brush_left_time')),
+          ('Filtro', 'sensor.aspiradora_filter_life_level', states('sensor.aspiradora_filter_left_time')),
+          ('Mopa', 'sensor.aspiradora_mop_life_level', state_attr('vacuum.aspiradora', 'mop.mop_left_time')),
+        ] %}
+        | | Vida útil | Le quedan |
+        |:--|--:|--:|
+        {%- for nombre, vida, horas in partes %}
+        {%- set v = states(vida) | int(-1) %}
+        | {{ '⚠️ ' if 0 <= v < 10 else '' }}{{ nombre }} | {{ v ~ ' %' if v >= 0 else '—' }} | {{ (horas | int) ~ ' h' if horas | is_number else '—' }} |
+        {%- endfor %}
+
+        Al cambiar una pieza, reiniciá su contador en **Ajustes**.
+      grid_options:
+        columns: 12
+
+  - type: grid
+    column_span: 2
+    cards:
+    - type: heading
+      heading: Historial
+      icon: mdi:chart-timeline-variant
+      heading_style: subtitle
+    - type: tile
+      entity: sensor.aspiradora_limpiezas
+      name: Limpiezas
+      grid_options:
+        columns: 4
+    - type: tile
+      entity: sensor.aspiradora_superficie_limpiada
+      name: Superficie
+      grid_options:
+        columns: 4
+    - type: tile
+      entity: sensor.aspiradora_tiempo_limpiando
+      name: Tiempo
+      grid_options:
+        columns: 4
+    - type: statistics-graph
+      title: Metros cuadrados por día
+      entities:
+      - entity: sensor.aspiradora_superficie_limpiada
+        name: Superficie
+      stat_types:
+      - change
+      period: day
+      days_to_show: 14
+      chart_type: bar
+      grid_options:
+        columns: 12
+    - type: history-graph
+      title: Últimas 24 horas
+      hours_to_show: 24
+      entities:
+      - entity: binary_sensor.aspiradora_limpiando
+        name: Limpiando
+      - entity: sensor.aspiradora_estado
+        name: Estado
+      - entity: sensor.aspiradora_battery_level
+        name: Batería
+      grid_options:
+        columns: 12
+
+- title: Ajustes
+  path: ajustes
+  icon: mdi:cog-outline
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Alfombras
+      icon: mdi:rug
+      heading_style: subtitle
+    - type: entities
+      state_color: true
+      entities:
+      - entity: switch.aspiradora_carpet_discriminate
+        name: Detectar alfombras
+      - entity: switch.aspiradora_carpet_boost
+        name: Más succión en alfombras
+      - entity: switch.aspiradora_carpet_deep_cleaning
+        name: Limpieza profunda de alfombras
+      - entity: switch.aspiradora_sweep_carpet_first
+        name: Alfombras primero
+      - entity: switch.aspiradora_carpet_avoidance
+        name: Esquivar alfombras
+      - entity: select.aspiradora_carpet_cleaning_method
+        name: Alfombras al trapear
+      - entity: switch.aspiradora_carpet_display
+        name: Mostrarlas en el mapa
+      grid_options:
+        columns: 12
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Base y mopa
+      icon: mdi:home-variant-outline
+      heading_style: subtitle
+    - type: entities
+      state_color: true
+      entities:
+      - entity: switch.aspiradora_auto_dust_arrest
+        name: Vaciado automático
+      - entity: select.aspiradora_dust_arrest_frequency
+        name: Frecuencia de vaciado
+      - entity: switch.aspiradora_auto_mop_dry
+        name: Secar la mopa al terminar
+      - entity: select.aspiradora_drying_time
+        name: Tiempo de secado
+      - entity: switch.aspiradora_hot_water_mop_wash
+        name: Lavar la mopa con agua caliente
+      - entity: select.aspiradora_water_output_for_washing_mop
+        name: Lavado de la mopa
+      - entity: select.aspiradora_frequency_mop_wash
+        name: Cuándo vuelve a lavarla
+      - entity: switch.aspiradora_mop_outer_swing
+        name: Estirar la mopa hacia los bordes
+      - entity: select.aspiradora_mop_outer_swing_frequency
+        name: Estirarla
+      - entity: switch.aspiradora_use_detergent
+        name: Usar detergente
+      - entity: switch.aspiradora_detergent_self_delivery
+        name: Poner el detergente sola
+      - entity: switch.aspiradora_detergent_depletion_reminder
+        name: Avisar cuando falte detergente
+      grid_options:
+        columns: 12
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Robot
+      icon: mdi:robot-vacuum
+      heading_style: subtitle
+    - type: entities
+      state_color: true
+      entities:
+      - entity: switch.aspiradora_no_disturb
+        name: No molestar (de noche)
+      - entity: switch.aspiradora_alarm
+        name: Avisos de voz
+      - entity: number.aspiradora_volume
+        name: Volumen
+      - entity: switch.aspiradora_sweep_break_switch
+        name: Seguir limpiando después de cargar
+      - entity: select.aspiradora_obstacle_avoidance_strategy
+        name: Obstáculos
+      - entity: switch.aspiradora_cut_hair_config
+        name: Cortar pelos del cepillo
+      - entity: switch.aspiradora_physical_control_locked
+        name: Bloquear los botones
+      grid_options:
+        columns: 12
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Cambié una pieza
+      icon: mdi:wrench-clock
+      heading_style: subtitle
+    - type: button
+      name: Cepillo principal
+      icon: mdi:brush
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_reset_brush_life
+        confirmation:
+          text: ¿Reiniciar el contador del cepillo principal?
+      grid_options:
+        columns: 4
+    - type: button
+      name: Filtro
+      icon: mdi:air-filter
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_reset_filter_life
+        confirmation:
+          text: ¿Reiniciar el contador del filtro?
+      grid_options:
+        columns: 4
+    - type: button
+      name: Mopa
+      icon: mdi:water
+      tap_action:
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_reset_mop_life
+        confirmation:
+          text: ¿Reiniciar el contador de la mopa?
+      grid_options:
+        columns: 4
+    - type: markdown
+      content: |
+        El cepillo lateral no tiene botón acá: su contador se reinicia desde la app Mi Home.
+      grid_options:
+        columns: 12
