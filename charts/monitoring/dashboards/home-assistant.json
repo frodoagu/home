@@ -31,7 +31,7 @@
       }
     ]
   },
-  "description": "Estado de las entidades de Home Assistant vía su integración prometheus: automatizaciones, gas, aires, luces, computadoras y presencia.",
+  "description": "Estado de las entidades de Home Assistant vía su integración prometheus: automatizaciones, gas, aires, luces, computadoras, presencia y aspiradora.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -2395,6 +2395,655 @@
     },
     {
       "type": "row",
+      "title": "🧹 Aspiradora",
+      "collapsed": false,
+      "id": 51,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 106
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Limpiezas",
+      "description": "Limpiezas en el rango elegido, según el registro del robot (cuenta también las que arrancan desde la app).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "round(sum(increase(homeassistant_sensor_state{entity=\"sensor.aspiradora_limpiezas\"}[$__range]))) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 52,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 107
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Superficie",
+      "description": "Metros cuadrados limpiados en el rango elegido.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m²",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_area_mu0xb2{entity=\"sensor.aspiradora_superficie_limpiada\"}[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 53,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 107
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Tiempo limpiando",
+      "description": "Tiempo de limpieza en el rango elegido.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_duration_min{entity=\"sensor.aspiradora_tiempo_limpiando\"}[$__range])) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 54,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 107
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Por limpieza",
+      "description": "Superficie promedio por limpieza en el rango elegido.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m²",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_area_mu0xb2{entity=\"sensor.aspiradora_superficie_limpiada\"}[$__range])) / clamp_min(sum(increase(homeassistant_sensor_state{entity=\"sensor.aspiradora_limpiezas\"}[$__range])), 1)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 55,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 107
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Batería",
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "green",
+                "value": 40
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_sensor_battery_percent{entity=\"sensor.aspiradora_battery_level\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 56,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 107
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Última limpieza",
+      "description": "Cuándo arrancó la última limpieza, según el robot.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_sensor_timestamp_seconds{entity=\"sensor.aspiradora_ultima_limpieza\"}) * 1000",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 57,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 107
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Aspiradora",
+      "description": "Limpiando = el robot está en una limpieza (aspirando o trapeando); las idas a lavar la mopa en el medio cuentan como quieta.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Quieta",
+                  "color": "#4a4a4a",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Limpiando",
+                  "color": "blue",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4a4a4a"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "rowHeight": 0.85,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max by (friendly_name) (homeassistant_binary_sensor_state{entity=\"binary_sensor.aspiradora_limpiando\"}) or label_replace(vector(0), \"friendly_name\", \"Aspiradora limpiando\", \"\", \"\")",
+          "legendFormat": "{{friendly_name}}",
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 58,
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 111
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Metros cuadrados por día",
+      "description": "Cada barra va de 21 a 21 h (los días de VictoriaMetrics son UTC). Como limpia sola entre las 8 y las 21, cada limpieza cae en su día.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: m²",
+          "decimals": 1,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "barAlignment": -1
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_area_mu0xb2{entity=\"sensor.aspiradora_superficie_limpiada\"}[1d]))",
+          "legendFormat": "m²",
+          "refId": "A",
+          "interval": "1d"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 59,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 115
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Vida útil de los repuestos",
+      "description": "Lo que le queda a cada pieza según el robot. Al cambiar una, reiniciá su contador en el dashboard Aspiradora de Home Assistant.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sensor.aspiradora_main_brush_life_level"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Cepillo principal"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sensor.aspiradora_side_brush_life_level"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Cepillo lateral"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sensor.aspiradora_filter_life_level"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Filtro"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sensor.aspiradora_mop_life_level"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Mopa"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 24,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max by (entity) (homeassistant_sensor_unit_percent{entity=~\"sensor\\\\.aspiradora_(main_brush|side_brush|filter|mop)_life_level\"})",
+          "legendFormat": "{{entity}}",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 60,
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 115
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Batería",
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "never",
+            "lineInterpolation": "smooth"
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_sensor_battery_percent{entity=\"sensor.aspiradora_battery_level\"})",
+          "legendFormat": "Batería",
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 61,
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 115
+      }
+    },
+    {
+      "type": "row",
       "title": "🩺 Home Assistant",
       "collapsed": false,
       "id": 41,
@@ -2402,7 +3051,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 106
+        "y": 123
       },
       "panels": []
     },
@@ -2470,7 +3119,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 107
+        "y": 124
       }
     },
     {
@@ -2523,7 +3172,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 107
+        "y": 124
       }
     },
     {
@@ -2575,7 +3224,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 107
+        "y": 124
       }
     },
     {
@@ -2627,7 +3276,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 107
+        "y": 124
       }
     },
     {
@@ -2680,7 +3329,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 107
+        "y": 124
       }
     },
     {
@@ -2749,7 +3398,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 107
+        "y": 124
       }
     },
     {
@@ -2980,7 +3629,7 @@
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 111
+        "y": 128
       }
     },
     {
@@ -3039,7 +3688,7 @@
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 111
+        "y": 128
       }
     },
     {
@@ -3508,7 +4157,7 @@
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 111
+        "y": 128
       }
     }
   ],
