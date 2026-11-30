@@ -1157,14 +1157,26 @@ nickname.
 [`packages/aspiradora.yaml`](../charts/home-assistant/packages/aspiradora.yaml)
 adds:
 
-- **Cleaning while nobody is home.** 15 min after `binary_sensor.casa_ocupada`
-  goes off, 08:00-21:00, at most once a day and only when somebody was home
-  since the last clean (`input_boolean.aspiradora_pendiente`), so a long trip
-  cleans once. The window is not cosmetic: both phones can read "away" overnight
-  (see [Presence](#presence)). `input_boolean.aspiradora_automatica` turns it
-  off; a paused presence simulation (somebody home that the phones don't show)
-  holds it too. "Cleaned today" is the robot's own last-clean time, so a run
-  from the app counts.
+- **Cleaning while nobody is home.** A whole-house clean 15 min after
+  `binary_sensor.casa_ocupada` goes off, 08:00-21:00, at most once a day and
+  only when somebody was home since the last whole-house clean
+  (`input_boolean.aspiradora_pendiente`), so a long trip cleans once. The window
+  is not cosmetic: both phones can read "away" overnight (see
+  [Presence](#presence)). `input_boolean.aspiradora_automatica` turns it off; a
+  paused presence simulation (somebody home that the phones don't show) holds
+  it too. A clean counts as whole-house when the robot's sweep type reads 1
+  (Global) 30 s in; a room clean reads 3 (Area) and touches neither the flag nor
+  `input_datetime.aspiradora_ultima_completa`, so it never stands in for the
+  day's clean. Cleans from the app count the same way.
+- **One room at midnight.** At 00:00, if somebody was home in the last 24 h
+  (`sensor.casa_ocupada_24_h`, history_stats) and
+  `input_boolean.aspiradora_noche` is on, `script.aspiradora_limpiar_ambiente`
+  cleans the room picked in `select.aspiradora_ambiente_noche`. Rooms go by the
+  **name** given in the Mi Home app (the map's `room_information`); the robot's
+  ids (3, 4…) change with a new map, and unnamed rooms all read `""`, so an
+  empty pick matches nothing. The script calls MIoT action 2.16 with the id as
+  a plain string (`"4"`, `"4,5"`; a JSON list is accepted and ignored) and asks
+  again, up to three times, if the robot is still idle on its base 3 min later.
 - **A push when it gets stuck** (`vacuum.aspiradora` in `error` for a minute).
 - **Spanish labels.** `sensor.aspiradora_estado` maps the status code, and the
   `xiaomi_miot: translations` block renames the select options; Xiaomi Miot maps
@@ -1179,7 +1191,8 @@ adds:
 > Fresh-PVC recovery: install Xiaomi Miot from the Marketplace, restart, add it
 > as *host/token* with `aspiradora.lan` and the token, then rename the entities
 > to `*.aspiradora_*`, hide all but the vacuum, set its name and alias, and turn
-> `input_boolean.aspiradora_automatica` on. The token comes from
+> `input_boolean.aspiradora_automatica` and `aspiradora_noche` on and pick the
+> midnight room. The token comes from
 > [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)
 > (server `us`) and changes whenever the robot is paired again in Mi Home.
 

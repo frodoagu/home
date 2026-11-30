@@ -10,11 +10,13 @@
 #     Irupé's phone on Pi-hole, presencia.yaml);
 #   - it's 08:00-21:00. Both phones can go quiet long enough to read "away"
 #     overnight, and the robot must not start at 3 AM on a sleeping house;
-#   - somebody was home since the last clean: `aspiradora_pendiente` turns on
-#     when the house empties and off when any clean starts, so a long trip
-#     cleans once, not every morning;
-#   - it hasn't cleaned today, whoever started it: the robot's own last-clean
-#     time, so a run from the app or the dashboard counts too;
+#   - somebody was home since the last whole-house clean: `aspiradora_pendiente`
+#     turns on when the house empties and off when such a clean starts, so a
+#     long trip cleans once, not every morning;
+#   - no whole-house clean today (`aspiradora_ultima_completa`), whoever
+#     started it: one from the app or the dashboard counts too.
+# Whole-house = the robot's sweep type 1 (Global). A room clean (type 3, like
+# the midnight one below) changes neither, since it leaves the rest undone.
 #   - it's on its base, `aspiradora_automatica` is on and the presence
 #     simulation isn't paused (that pause means somebody HA can't see is home:
 #     kids with a babysitter, guests).
@@ -22,6 +24,12 @@
 # window opened) and when the robot has been back on its base 5 min (it was
 # off the base when the house emptied). It cleans with the robot's own
 # settings (mode, suction, passes), set on the dashboard or in the app.
+#
+# ONE ROOM AT MIDNIGHT. At 00:00 it cleans the room picked on the dashboard
+# (`select.aspiradora_ambiente_noche`, the room names of the robot's map) if
+# somebody was home in the last 24 h (`sensor.casa_ocupada_24_h`) and
+# `aspiradora_noche` is on. Rooms go by NAME, set in the Mi Home app: the robot
+# numbers them (3, 4, ...) and a new map renumbers them.
 # ────────────────────────────────────────────────────────────────────────────
 
 # No `initial`: the state is restored across restarts, and a brand-new helper
@@ -33,6 +41,80 @@ input_boolean:
   aspiradora_pendiente:
     name: Aspiradora - hay que limpiar
     icon: mdi:broom
+  aspiradora_noche:
+    name: Aspiradora - limpiar un ambiente a la medianoche
+    icon: mdi:weather-night
+
+input_datetime:
+  aspiradora_ultima_completa:
+    name: Aspiradora - última limpieza de toda la casa
+    icon: mdi:calendar-check
+    has_date: true
+    has_time: true
+
+# What `select.aspiradora_ambiente_noche` holds.
+input_text:
+  aspiradora_ambiente_noche:
+    name: Aspiradora - ambiente de la noche
+    icon: mdi:floor-plan
+    max: 100
+
+sensor:
+  - platform: history_stats
+    name: Casa ocupada 24 h
+    unique_id: casa_ocupada_24_h
+    entity_id: binary_sensor.casa_ocupada
+    state: "on"
+    type: time
+    start: "{{ now() - timedelta(hours=24) }}"
+    end: "{{ now() }}"
+
+script:
+  # MIoT action 2.16 (start-vacuum-room-sweep) takes the room ids as ONE plain
+  # string ("4", or "4,5"): a JSON list ("[4]") is accepted and does nothing.
+  # `params` is a whole-list template so the id stays a string: an item
+  # template rendering "4" would come out as the number 4.
+  aspiradora_limpiar_ambiente:
+    alias: Aspiradora - limpiar un ambiente
+    icon: mdi:robot-vacuum
+    mode: single
+    fields:
+      ambiente:
+        description: >-
+          Nombre del ambiente, como figura en la app Mi Home. Sin él, el elegido
+          en el panel de la aspiradora.
+        selector:
+          text:
+    sequence:
+      - variables:
+          nombre: "{{ ambiente | default(states('input_text.aspiradora_ambiente_noche')) }}"
+          ambientes: >-
+            {{ ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) }}
+          # Unnamed rooms have name "", so an empty pick must not match them.
+          id: >-
+            {{ (ambientes | selectattr('name', 'eq', nombre) | map(attribute='id') | first | default(0))
+               if nombre not in ['', 'unknown', 'unavailable'] else 0 }}
+      - if:
+          - condition: template
+            value_template: "{{ id | int(0) == 0 }}"
+        then:
+          - stop: No hay un ambiente con ese nombre en el mapa de la aspiradora.
+            error: true
+      # Started = its status leaves idle / charging / charged (a pre-wash at
+      # the base already counts). A robot asleep on its base has been seen to
+      # drop commands, so it asks again after 3 min, three times at most.
+      - repeat:
+          sequence:
+            - action: xiaomi_miot.call_action
+              data:
+                entity_id: vacuum.aspiradora
+                siid: 2
+                aiid: 16
+                params: "{{ [id | string] }}"
+            - wait_template: >-
+                {{ state_attr('vacuum.aspiradora', 'vacuum.status') | int(0) not in [1, 2, 9] }}
+              timeout: "00:03:00"
+          until: "{{ wait.completed or repeat.index >= 3 }}"
 
 template:
   - binary_sensor:
@@ -107,6 +189,26 @@ template:
         state: "{{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_time }}"
         availability: *registro
 
+  - select:
+      - name: Aspiradora ambiente de la noche
+        unique_id: aspiradora_ambiente_noche
+        default_entity_id: select.aspiradora_ambiente_noche
+        icon: mdi:floor-plan
+        state: "{{ states('input_text.aspiradora_ambiente_noche') }}"
+        # The named rooms of the robot's map, plus the current pick so it
+        # still shows if it was renamed in the app.
+        options: >-
+          {%- set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) %}
+          {%- set nombres = mapa | map(attribute='name') | reject('eq', '') | list %}
+          {%- set actual = states('input_text.aspiradora_ambiente_noche') %}
+          {{- (nombres + ([actual] if actual not in nombres + ['', 'unknown', 'unavailable'] else [])) or ['Sin ambientes con nombre'] }}
+        select_option:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.aspiradora_ambiente_noche
+            data:
+              value: "{{ option }}"
+
 automation:
   - id: aspiradora_casa_vacia
     alias: Aspiradora - Limpiar cuando queda la casa vacía
@@ -147,11 +249,33 @@ automation:
         state: docked
       - condition: template
         value_template: >-
-          {{ states('sensor.aspiradora_ultima_limpieza') | as_datetime(as_datetime(0)) < today_at() }}
+          {{ state_attr('input_datetime.aspiradora_ultima_completa', 'timestamp') | float(0) < today_at().timestamp() }}
     action:
       - action: vacuum.start
         target:
           entity_id: vacuum.aspiradora
+    mode: single
+
+  - id: aspiradora_noche
+    alias: Aspiradora - Limpiar un ambiente a la medianoche
+    description: >-
+      A las 00:00 limpia el ambiente elegido en el panel de la aspiradora, si
+      hubo alguien en casa en las últimas 24 horas.
+    trigger:
+      - platform: time
+        at: "00:00:00"
+    condition:
+      - condition: state
+        entity_id: input_boolean.aspiradora_noche
+        state: "on"
+      - condition: numeric_state
+        entity_id: sensor.casa_ocupada_24_h
+        above: 0
+      - condition: state
+        entity_id: vacuum.aspiradora
+        state: docked
+    action:
+      - action: script.aspiradora_limpiar_ambiente
     mode: single
 
   # `from: "on"` / `from: "off"`: an unavailable sensor (HA or Pi-hole
@@ -159,8 +283,9 @@ automation:
   - id: aspiradora_pendiente
     alias: Aspiradora - Anotar que hay que limpiar
     description: >-
-      Cuando la casa queda vacía, anota que hubo gente desde la última limpieza.
-      La primera limpieza que arranque, de donde sea, lo borra.
+      Cuando la casa queda vacía, anota que hubo gente desde la última limpieza
+      de toda la casa. La próxima limpieza de toda la casa, de donde sea, lo
+      borra y anota la hora.
     trigger:
       - platform: state
         entity_id: binary_sensor.casa_ocupada
@@ -173,9 +298,27 @@ automation:
         to: "on"
         id: limpio
     action:
-      - action: "input_boolean.turn_{{ 'on' if trigger.id == 'salieron' else 'off' }}"
-        target:
-          entity_id: input_boolean.aspiradora_pendiente
+      - if:
+          - condition: trigger
+            id: salieron
+        then:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.aspiradora_pendiente
+        else:
+          # The sweep type is polled every ~16 s, so it's read once the clean
+          # is under way.
+          - delay: "00:00:30"
+          - condition: template
+            value_template: "{{ state_attr('vacuum.aspiradora', 'vacuum.sweep_type') == 1 }}"
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.aspiradora_pendiente
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.aspiradora_ultima_completa
+            data:
+              timestamp: "{{ now().timestamp() }}"
     mode: queued
 
   - id: aspiradora_trabada
