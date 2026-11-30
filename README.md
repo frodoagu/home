@@ -141,6 +141,7 @@ renumbering caveats are in [docs/pihole.md](docs/pihole.md#static-dhcp-reservati
 | `192.168.0.32` | `broadlink-3` | Broadlink IR blaster | kitchen |
 | `192.168.0.33` | `broadlink-4` | Broadlink IR blaster | kids' room |
 | `192.168.0.40` | `lavarropas` | Candy simply-Fi washer-dryer | |
+| `192.168.0.41` | `aspiradora` | Xiaomi Robot Vacuum S40 Pro | |
 | `192.168.0.50` | `tv-sala` | LG webOS TV | living |
 | `192.168.0.51` | `tv-dormitorio` | LG webOS TV | bedroom |
 | `192.168.0.60` | `velador-dormitorio` | WiZ Squire lamp (table lamp) | bedroom |
