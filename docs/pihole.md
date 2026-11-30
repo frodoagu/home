@@ -264,6 +264,7 @@ Who uses names, and who deliberately doesn't:
 | Consumer | Runs in | Addressing |
 |---|---|---|
 | `packages/lavarropas.yaml` | HA pod | `lavarropas.lan` |
+| Xiaomi Miot config entry (robot vacuum) | HA pod | `aspiradora.lan` |
 | `charts/shelly-config` reconciler | CronJob pod | `shelly-*.lan` |
 | `scripts/candyctl.py` | your laptop | `lavarropas.lan` |
 | `charts/shelly-proxy` nginx | nginx pod | **IP** — literal `proxy_pass` resolves at startup, so an unresolvable name makes the pod refuse to start |

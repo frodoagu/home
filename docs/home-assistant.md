@@ -134,7 +134,7 @@ custom integration, so the chart installs nothing: a fresh PVC sets it up on its
 own. Home Assistant no longer loads `custom_components/hacs` and deletes it once
 the Marketplace has adopted its data.
 
-Custom components (SmartIR, Blueprint Studio) live on the PVC, outside git, so
+Custom components (SmartIR, Blueprint Studio, Xiaomi Miot) live on the PVC, outside git, so
 `helm template` says nothing about them. Before a Home Assistant bump, run the
 new image's `check_config` offline against the rendered chart plus the PVC's
 `custom_components`:
@@ -1129,6 +1129,34 @@ Gotchas:
 > Fresh-PVC recovery: re-download the JS into `/config/www/` and re-add the
 > resource, then restart and hard-refresh. The dashboard itself comes back from
 > git. Or install "Universal Remote Card" from the Marketplace instead of the manual copy.
+
+## Robot vacuum (Xiaomi S40 Pro)
+
+The Xiaomi Robot Vacuum S40 Pro (`xiaomi.vacuum.ov71gl`) is driven over **local
+miIO** by the **Xiaomi Miot** integration (`al-one/hass-xiaomi-miot`, from the
+Marketplace), added as *host/token*: host `aspiradora.lan` (the Pi-hole
+reservation at `.41`) plus the device token. No Xiaomi account is stored in Home
+Assistant, and reading or commanding the robot needs no cloud. The alternatives
+fall short: core `xiaomi_miio` doesn't support the model, and the official Xiaomi
+Home integration goes through Xiaomi's cloud (its login also returns to
+`homeassistant.local`, which doesn't resolve here).
+
+The robot itself still talks to Xiaomi's **`us`** cloud (`us.ots.io.mi.com`; the
+Argentine account lives there) for the Mi Home app, maps and firmware, so map and
+room editing stay in the app.
+
+The entities are `*.xiaomi_ov71gl_279a_*`. The main one,
+`vacuum.xiaomi_ov71gl_279a_robot_cleaner`, is named "Aspiradora Robot" with the
+alias "Aspiradora", which Google Assistant takes as a nickname. The 19
+configuration switches (carpet, detergent, do-not-disturb…) are hidden in the
+entity registry: Google Assistant exposes every `switch` that isn't hidden, so
+Google Home would list them all. They still work from the device page.
+
+> Fresh-PVC recovery: install Xiaomi Miot from the Marketplace, restart, add it
+> as *host/token* with `aspiradora.lan` and the token, then hide the switches and
+> set the name and alias again. The token comes from
+> [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)
+> (server `us`) and changes whenever the robot is paired again in Mi Home.
 
 ## Outdoor lights (Shelly) — see [docs/shelly.md](shelly.md)
 

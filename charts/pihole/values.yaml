@@ -250,7 +250,8 @@ dhcp:
     # scripts/candyctl.py hit its local HTTP API by IP.
     - { mac: "48:55:19:c1:90:bb", ip: "192.168.0.40", name: "lavarropas" }
     # Xiaomi S40 Pro robot vacuum (xiaomi.vacuum.ov71gl): Home Assistant's
-    # xiaomi_miot entry speaks local miIO to it by IP (host + token, no account).
+    # xiaomi_miot entry speaks local miIO to aspiradora.lan. The robot sends no
+    # DHCP hostname, so this entry is what gives it the name.
     - { mac: "44:0f:b4:f1:27:9a", ip: "192.168.0.41", name: "aspiradora" }
     # LG webOS TVs — pinned so Home Assistant's webostv host (and the WoL magic
     # packet target) never drift when the DHCP lease renews.
