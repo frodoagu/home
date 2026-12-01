@@ -591,8 +591,8 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   Xiaomi S40 Pro (`xiaomi.vacuum.ov71gl`) is a host/token config entry
   (`aspiradora.lan` + the device token, `.storage` only), driven by
   `packages/aspiradora.yaml`. Room cleans are MIoT action 2.16 with the room ids
-  as ONE plain string (`"4,5"`; a JSON list is accepted and ignored, as verified
-  on the sibling S40 `ov81gl`), and rooms are looked up by their Mi Home name
+  as ONE plain string (`"4,5"`; a JSON list is accepted and ignored), verified on
+  this robot, and rooms are looked up by their Mi Home name
   (unnamed ones all read `""`). Whole-house vs room = `vacuum.sweep_type` 1 vs 3.
   The package's `xiaomi_miot: translations` must leave `vacuum.status` alone: the
   integration matches the English status text to set the vacuum's state. The
