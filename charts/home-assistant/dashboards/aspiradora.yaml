@@ -1,3 +1,6 @@
+# One section per column, each a stack of headings and cards: the sections view
+# lays sections out in rows, so separate short and tall sections side by side
+# leave gaps under the short ones.
 views:
 - title: Aspiradora
   path: principal
@@ -61,220 +64,55 @@ views:
       grid_options:
         columns: 12
 
-  - type: grid
-    cards:
-    - type: heading
-      heading: Limpiar
-      icon: mdi:play-circle-outline
-      heading_style: subtitle
-    - type: button
-      name: Aspirar y trapear
-      icon: mdi:robot-vacuum
-      tap_action:
-        action: perform-action
-        perform_action: button.press
-        target:
-          entity_id: button.aspiradora_start_sweep_mop
-      grid_options:
-        columns: 6
-    - type: button
-      name: Solo aspirar
-      icon: mdi:robot-vacuum-variant
-      tap_action:
-        action: perform-action
-        perform_action: button.press
-        target:
-          entity_id: button.aspiradora_start_only_sweep
-      grid_options:
-        columns: 6
-    - type: button
-      name: Solo trapear
-      icon: mdi:water
-      tap_action:
-        action: perform-action
-        perform_action: button.press
-        target:
-          entity_id: button.aspiradora_start_mop
-      grid_options:
-        columns: 6
-    - type: button
-      name: Volver a la base
-      icon: mdi:home-import-outline
-      tap_action:
-        action: perform-action
-        perform_action: button.press
-        target:
-          entity_id: button.aspiradora_stop_and_gocharge
-      grid_options:
-        columns: 6
-    - type: entities
-      title: Cómo limpia
-      entities:
-      - entity: select.aspiradora_sweep_mop_type
-        name: Modo (▶)
-      - entity: select.aspiradora_mode
-        name: Succión
-      - entity: select.aspiradora_mop_water_output_level
-        name: Agua para trapear
-      - entity: select.aspiradora_clean_times
-        name: Pasadas
-      - entity: select.aspiradora_sweep_route
-        name: Recorrido
-      grid_options:
-        columns: 12
-    - type: button
-      name: ¿Dónde está?
-      icon: mdi:map-marker-question-outline
-      tap_action:
-        action: perform-action
-        perform_action: button.press
-        target:
-          entity_id: button.aspiradora_identify
-      grid_options:
-        columns: 12
-
-  - type: grid
-    cards:
-    - type: heading
-      heading: Automático
-      icon: mdi:home-export-outline
-      heading_style: subtitle
-    - type: entities
-      entities:
-      - entity: input_boolean.aspiradora_automatica
-        name: Limpiar cuando no hay nadie
-      - entity: input_number.aspiradora_trapear_cada
-        name: Trapear cada
-      state_color: true
-      grid_options:
-        columns: 12
-    - type: markdown
-      content: |
-        Cuando no queda nadie en casa (ni el celu de Fede ni el de Irupé en el
-        Wi-Fi) durante **15 minutos**, entre las **8 y las 21**, limpia **toda la
-        casa**: aspira y trapea cada tantos días (el número de arriba) y los otros
-        solo aspira. Lo hace **una vez por día** como mucho, y solo si alguien
-        estuvo en casa desde la última vez: en un viaje largo limpia el primer día
-        y después no. Si vuelven mientras limpia, termina. Si se quedan en casa
-        personas que los celus no muestran (los chicos con niñera, visitas),
-        pausá la simulación de presencia y tampoco arranca.
-
-        {% set t = state_attr('input_datetime.aspiradora_ultima_completa', 'timestamp') | float(0) -%}
-        {%- set tr = state_attr('input_datetime.aspiradora_ultimo_trapeado', 'timestamp') | float(0) -%}
-        {%- set dias_tr = (now().date() - (tr | as_datetime | as_local).date()).days -%}
-        {%- set proxima = 'aspira y trapea' if is_state('binary_sensor.aspiradora_toca_trapear', 'on') else 'solo aspira' -%}
-        {%- if is_state('input_boolean.aspiradora_automatica', 'off') -%}
-        👉 Está apagado: no arranca sola.
-        {%- elif is_state('binary_sensor.aspiradora_limpiando', 'on') -%}
-        👉 Está limpiando ahora.
-        {%- elif t >= today_at().timestamp() -%}
-        👉 Hoy ya limpió toda la casa (a las {{ t | timestamp_custom('%H:%M') }}): la próxima, mañana.
-        {%- elif is_state('input_boolean.simulacion_presencia_pausa', 'on') -%}
-        👉 La simulación de presencia está pausada: no arranca.
-        {%- elif not is_state('binary_sensor.casa_ocupada', 'off') -%}
-        👉 Hay gente en casa: 15 minutos después de que se vayan todos, {{ proxima }}.
-        {%- elif is_state('input_boolean.aspiradora_pendiente', 'off') -%}
-        👉 La casa está vacía, pero nadie estuvo desde la última limpieza: no hace falta.
-        {%- elif now().hour >= 21 -%}
-        👉 La casa está vacía: si sigue así, arranca mañana a las 8.
-        {%- elif now().hour < 8 -%}
-        👉 La casa está vacía: si sigue así, arranca a las 8.
-        {%- elif not is_state('vacuum.aspiradora', 'docked') -%}
-        👉 La casa está vacía: arranca cuando vuelva a la base.
-        {%- else -%}
-        👉 La casa está vacía: en cuanto se cumplan los 15 minutos, {{ proxima }}.
-        {%- endif %}
-        {%- if tr > 0 %}
-
-        🧽 Trapeó toda la casa por última vez {{ 'hoy' if dias_tr == 0 else ('ayer' if dias_tr == 1 else 'hace ' ~ dias_tr ~ ' días') }}.
-        {%- endif %}
-
-        📺 Si prenden la tele del living mientras limpia, se pausa y sigue cuando la apagan.
-      grid_options:
-        columns: 12
-    - type: entities
-      state_color: true
-      entities:
-      - entity: input_boolean.aspiradora_noche
-        name: Limpiar ambientes a la medianoche
-      - entity: input_text.aspiradora_ambientes_noche
-        name: Ambientes (separados por coma)
-      grid_options:
-        columns: 12
-    - type: markdown
-      content: |
-        A las **00:00** limpia esos ambientes, si hubo alguien en casa en las
-        últimas 24 horas; si la tele del living está prendida, espera a que la
-        apaguen (hasta las 3).
-
-        {% set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) | map(attribute='name') | reject('eq', '') | list -%}
-        {%- set elegidos = states('input_text.aspiradora_ambientes_noche').split(',') | map('trim') | reject('in', ['', 'unknown', 'unavailable']) | list -%}
-        {%- set validos = elegidos | select('in', mapa) | list -%}
-        {%- set raros = elegidos | reject('in', mapa) | list -%}
-        {%- set horas = states('sensor.casa_ocupada_24_h') | float(0) -%}
-        {%- if is_state('input_boolean.aspiradora_noche', 'off') -%}
-        👉 Está apagado.
-        {%- elif not validos -%}
-        👉 Falta escribir arriba algún ambiente del mapa.
-        {%- elif horas > 0 -%}
-        👉 Esta noche limpia **{{ validos | join(', ') }}** (hubo gente {{ horas | round(1) | string | replace('.', ',') }} h en las últimas 24 h).
-        {%- else -%}
-        👉 Nadie estuvo en casa en las últimas 24 h: esta noche no limpia.
-        {%- endif %}
-        {%- if raros %}
-
-        ⚠️ No están en el mapa: {{ raros | join(', ') }}.
-        {%- endif %}
-
-        Ambientes del mapa: {{ mapa | join(', ') if mapa else 'ninguno con nombre todavía' }}. En Google
-        Home, cada uno es una escena: *"Ok Google, activá aspirar cocina"*.
-      grid_options:
-        columns: 12
-    - type: button
-      name: Limpiar esos ambientes ahora
-      icon: mdi:floor-plan
-      tap_action:
-        action: perform-action
-        perform_action: script.aspiradora_limpiar_ambientes
-      grid_options:
-        columns: 12
-
-  - type: grid
-    cards:
     - type: heading
       heading: Base
       icon: mdi:home-variant-outline
       heading_style: subtitle
-    - type: button
+    - type: tile
+      entity: button.aspiradora_start_dust_arrest
       name: Vaciar el depósito
       icon: mdi:delete-empty-outline
-      tap_action:
+      hide_state: true
+      vertical: true
+      tap_action: &presionar
         action: perform-action
         perform_action: button.press
         target:
           entity_id: button.aspiradora_start_dust_arrest
+      icon_tap_action: *presionar
       grid_options:
         columns: 4
-    - type: button
+        rows: 2
+    - type: tile
+      entity: button.aspiradora_start_mop_wash
       name: Lavar la mopa
       icon: mdi:water-sync
-      tap_action:
+      hide_state: true
+      vertical: true
+      tap_action: &lavar
         action: perform-action
         perform_action: button.press
         target:
           entity_id: button.aspiradora_start_mop_wash
+      icon_tap_action: *lavar
       grid_options:
         columns: 4
-    - type: button
+        rows: 2
+    - type: tile
+      entity: button.aspiradora_stop_dry
       name: Cortar el secado
       icon: mdi:fan-off
-      tap_action:
+      hide_state: true
+      vertical: true
+      tap_action: &secado
         action: perform-action
         perform_action: button.press
         target:
           entity_id: button.aspiradora_stop_dry
+      icon_tap_action: *secado
       grid_options:
         columns: 4
+        rows: 2
     - type: markdown
       content: |
         {%- set secado = state_attr('vacuum.aspiradora', 'vacuum.drying_progress') | int(0) %}
@@ -285,8 +123,6 @@ views:
       grid_options:
         columns: 12
 
-  - type: grid
-    cards:
     - type: heading
       heading: Repuestos
       icon: mdi:wrench-clock
@@ -306,14 +142,111 @@ views:
         | {{ '⚠️ ' if 0 <= v < 10 else '' }}{{ nombre }} | {{ v ~ ' %' if v >= 0 else '—' }} | {{ (horas | int) ~ ' h' if horas | is_number else '—' }} |
         {%- endfor %}
 
-        Cuando a una pieza le queda menos del 10 %, se anota sola en la **lista de
-        la compra**. Al cambiarla, reiniciá su contador en **Ajustes**.
+        Bajo el 10 % se anotan solas en la **lista de la compra**. Al cambiar una
+        pieza, reiniciá su contador en **Ajustes**.
+      grid_options:
+        columns: 12
+
+    - type: history-graph
+      title: Últimas 24 horas
+      hours_to_show: 24
+      entities:
+      - entity: binary_sensor.aspiradora_limpiando
+        name: Limpiando
+      - entity: sensor.aspiradora_estado
+        name: Estado
+      - entity: sensor.aspiradora_battery_level
+        name: Batería
       grid_options:
         columns: 12
 
   - type: grid
-    column_span: 2
     cards:
+    - type: heading
+      heading: Limpiar
+      icon: mdi:play-circle-outline
+      heading_style: subtitle
+    - type: tile
+      entity: button.aspiradora_start_sweep_mop
+      name: Aspirar y trapear
+      icon: mdi:robot-vacuum
+      hide_state: true
+      tap_action: &todo
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_sweep_mop
+      icon_tap_action: *todo
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: button.aspiradora_start_only_sweep
+      name: Solo aspirar
+      icon: mdi:robot-vacuum-variant
+      hide_state: true
+      tap_action: &aspirar
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_only_sweep
+      icon_tap_action: *aspirar
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: button.aspiradora_start_mop
+      name: Solo trapear
+      icon: mdi:water
+      hide_state: true
+      tap_action: &trapear
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_start_mop
+      icon_tap_action: *trapear
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: button.aspiradora_stop_and_gocharge
+      name: Volver a la base
+      icon: mdi:home-import-outline
+      hide_state: true
+      tap_action: &volver
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_stop_and_gocharge
+      icon_tap_action: *volver
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: button.aspiradora_identify
+      name: ¿Dónde está?
+      icon: mdi:map-marker-question-outline
+      hide_state: true
+      tap_action: &donde
+        action: perform-action
+        perform_action: button.press
+        target:
+          entity_id: button.aspiradora_identify
+      icon_tap_action: *donde
+      grid_options:
+        columns: 12
+    - type: entities
+      title: Cómo limpia
+      entities:
+      - entity: select.aspiradora_sweep_mop_type
+        name: Modo (▶)
+      - entity: select.aspiradora_mode
+        name: Succión
+      - entity: select.aspiradora_mop_water_output_level
+        name: Agua para trapear
+      - entity: select.aspiradora_clean_times
+        name: Pasadas
+      - entity: select.aspiradora_sweep_route
+        name: Recorrido
+      grid_options:
+        columns: 12
+
     - type: heading
       heading: Historial
       icon: mdi:chart-timeline-variant
@@ -345,16 +278,150 @@ views:
       chart_type: bar
       grid_options:
         columns: 12
-    - type: history-graph
-      title: Últimas 24 horas
-      hours_to_show: 24
+
+  - type: grid
+    cards:
+    - type: heading
+      heading: Automático
+      icon: mdi:home-export-outline
+      heading_style: subtitle
+    - type: entities
+      state_color: true
       entities:
-      - entity: binary_sensor.aspiradora_limpiando
-        name: Limpiando
-      - entity: sensor.aspiradora_estado
-        name: Estado
-      - entity: sensor.aspiradora_battery_level
-        name: Batería
+      - entity: input_boolean.aspiradora_automatica
+        name: Limpiar cuando no hay nadie
+      - entity: input_number.aspiradora_trapear_cada
+        name: Trapear cada
+      grid_options:
+        columns: 12
+    - type: markdown
+      content: |
+        Si no queda nadie (los celus de Fede e Irupé fuera del Wi-Fi) por **15
+        minutos**, entre las **8 y las 21**, limpia **toda la casa**, una vez por
+        día: aspira y trapea cada tantos días y los otros solo aspira. Solo si
+        hubo alguien desde la última vez (en un viaje limpia el primer día). Si
+        vuelven, termina. Con alguien que los celus no muestran (niñera,
+        visitas), pausá la simulación de presencia.
+
+        {% set t = state_attr('input_datetime.aspiradora_ultima_completa', 'timestamp') | float(0) -%}
+        {%- set tr = state_attr('input_datetime.aspiradora_ultimo_trapeado', 'timestamp') | float(0) -%}
+        {%- set dias_tr = (now().date() - (tr | as_datetime | as_local).date()).days -%}
+        {%- set proxima = 'aspira y trapea' if is_state('binary_sensor.aspiradora_toca_trapear', 'on') else 'solo aspira' -%}
+        {%- if is_state('input_boolean.aspiradora_automatica', 'off') -%}
+        👉 Está apagado: no arranca sola.
+        {%- elif is_state('binary_sensor.aspiradora_limpiando', 'on') -%}
+        👉 Está limpiando ahora.
+        {%- elif t >= today_at().timestamp() -%}
+        👉 Hoy ya limpió toda la casa (a las {{ t | timestamp_custom('%H:%M') }}): la próxima, mañana.
+        {%- elif is_state('input_boolean.simulacion_presencia_pausa', 'on') -%}
+        👉 La simulación de presencia está pausada: no arranca.
+        {%- elif not is_state('binary_sensor.casa_ocupada', 'off') -%}
+        👉 Hay gente en casa: 15 minutos después de que se vayan todos, {{ proxima }}.
+        {%- elif is_state('input_boolean.aspiradora_pendiente', 'off') -%}
+        👉 La casa está vacía, pero nadie estuvo desde la última limpieza: no hace falta.
+        {%- elif now().hour >= 21 -%}
+        👉 La casa está vacía: si sigue así, mañana a las 8 {{ proxima }}.
+        {%- elif now().hour < 8 -%}
+        👉 La casa está vacía: si sigue así, a las 8 {{ proxima }}.
+        {%- elif not is_state('vacuum.aspiradora', 'docked') -%}
+        👉 La casa está vacía: cuando vuelva a la base, {{ proxima }}.
+        {%- else -%}
+        👉 La casa está vacía: en cuanto se cumplan los 15 minutos, {{ proxima }}.
+        {%- endif %}
+        {%- if tr > 0 %}
+
+        🧽 Trapeó toda la casa {{ 'hoy' if dias_tr == 0 else ('ayer' if dias_tr == 1 else 'hace ' ~ dias_tr ~ ' días') }}.
+        {%- endif %}
+
+        📺 Si prenden la tele del living mientras limpia, se pausa y sigue cuando la apagan.
+      grid_options:
+        columns: 12
+
+    - type: heading
+      heading: Medianoche
+      icon: mdi:weather-night
+      heading_style: subtitle
+    - type: entities
+      state_color: true
+      entities:
+      - entity: input_boolean.aspiradora_noche
+        name: Limpiar a la medianoche
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: input_boolean.aspiradora_noche_cocina
+      hide_state: true
+      features_position: inline
+      features: &tilde
+      - type: toggle
+      tap_action: &cambiar
+        action: toggle
+      grid_options: &mitad
+        columns: 6
+    - type: tile
+      entity: input_boolean.aspiradora_noche_sala_de_estar
+      hide_state: true
+      features_position: inline
+      features: *tilde
+      tap_action: *cambiar
+      grid_options: *mitad
+    - type: tile
+      entity: input_boolean.aspiradora_noche_dormitorio
+      hide_state: true
+      features_position: inline
+      features: *tilde
+      tap_action: *cambiar
+      grid_options: *mitad
+    - type: tile
+      entity: input_boolean.aspiradora_noche_oficina
+      hide_state: true
+      features_position: inline
+      features: *tilde
+      tap_action: *cambiar
+      grid_options: *mitad
+    - type: tile
+      entity: input_boolean.aspiradora_noche_bano
+      hide_state: true
+      features_position: inline
+      features: *tilde
+      tap_action: *cambiar
+      grid_options: *mitad
+    - type: tile
+      entity: script.aspiradora_limpiar_ambientes
+      name: Limpiar ahora
+      icon: mdi:play
+      hide_state: true
+      tap_action: &ahora
+        action: perform-action
+        perform_action: script.aspiradora_limpiar_ambientes
+      icon_tap_action: *ahora
+      grid_options: *mitad
+    - type: markdown
+      content: |
+        A las **00:00**, si hubo alguien en casa en las últimas 24 horas, limpia
+        los ambientes tildados. Si la tele del living está prendida, espera a que
+        la apaguen (hasta las 3).
+
+        {% set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) | map(attribute='name') | reject('eq', '') | list -%}
+        {%- set tildados = states.input_boolean | selectattr('entity_id', 'match', 'input_boolean\.aspiradora_noche_') | selectattr('state', 'eq', 'on') | map(attribute='name') | list -%}
+        {%- set validos = tildados | select('in', mapa) | list -%}
+        {%- set raros = tildados | reject('in', mapa) | list -%}
+        {%- set horas = states('sensor.casa_ocupada_24_h') | float(0) -%}
+        {%- if is_state('input_boolean.aspiradora_noche', 'off') -%}
+        👉 Está apagado.
+        {%- elif not validos -%}
+        👉 No hay ningún ambiente tildado.
+        {%- elif horas > 0 -%}
+        👉 Esta noche limpia **{{ validos | join(', ') }}**.
+        {%- else -%}
+        👉 Nadie estuvo en casa en las últimas 24 h: esta noche no limpia.
+        {%- endif %}
+        {%- if raros %}
+
+        ⚠️ No están en el mapa de la aspiradora (¿los renombraron en la app?): {{ raros | join(', ') }}.
+        {%- endif %}
+
+        🗣️ En Google Home cada ambiente es una escena: *"Ok Google, activá aspirar cocina"*.
       grid_options:
         columns: 12
 
@@ -362,7 +429,7 @@ views:
   path: ajustes
   icon: mdi:cog-outline
   type: sections
-  max_columns: 3
+  max_columns: 2
   sections:
   - type: grid
     cards:
@@ -387,6 +454,30 @@ views:
         name: Alfombras al trapear
       - entity: switch.aspiradora_carpet_display
         name: Mostrarlas en el mapa
+      grid_options:
+        columns: 12
+
+    - type: heading
+      heading: Robot
+      icon: mdi:robot-vacuum
+      heading_style: subtitle
+    - type: entities
+      state_color: true
+      entities:
+      - entity: switch.aspiradora_no_disturb
+        name: No molestar (de noche)
+      - entity: switch.aspiradora_alarm
+        name: Avisos de voz
+      - entity: number.aspiradora_volume
+        name: Volumen
+      - entity: switch.aspiradora_sweep_break_switch
+        name: Seguir limpiando después de cargar
+      - entity: select.aspiradora_obstacle_avoidance_strategy
+        name: Obstáculos
+      - entity: switch.aspiradora_cut_hair_config
+        name: Cortar pelos del cepillo
+      - entity: switch.aspiradora_physical_control_locked
+        name: Bloquear los botones
       grid_options:
         columns: 12
 
@@ -426,76 +517,56 @@ views:
       grid_options:
         columns: 12
 
-  - type: grid
-    cards:
-    - type: heading
-      heading: Robot
-      icon: mdi:robot-vacuum
-      heading_style: subtitle
-    - type: entities
-      state_color: true
-      entities:
-      - entity: switch.aspiradora_no_disturb
-        name: No molestar (de noche)
-      - entity: switch.aspiradora_alarm
-        name: Avisos de voz
-      - entity: number.aspiradora_volume
-        name: Volumen
-      - entity: switch.aspiradora_sweep_break_switch
-        name: Seguir limpiando después de cargar
-      - entity: select.aspiradora_obstacle_avoidance_strategy
-        name: Obstáculos
-      - entity: switch.aspiradora_cut_hair_config
-        name: Cortar pelos del cepillo
-      - entity: switch.aspiradora_physical_control_locked
-        name: Bloquear los botones
-      grid_options:
-        columns: 12
-
-  - type: grid
-    cards:
     - type: heading
       heading: Cambié una pieza
       icon: mdi:wrench-clock
       heading_style: subtitle
-    - type: button
+    - type: tile
+      entity: button.aspiradora_reset_brush_life
       name: Cepillo principal
       icon: mdi:brush
-      tap_action:
+      hide_state: true
+      tap_action: &cepillo
         action: perform-action
         perform_action: button.press
         target:
           entity_id: button.aspiradora_reset_brush_life
         confirmation:
           text: ¿Reiniciar el contador del cepillo principal?
+      icon_tap_action: *cepillo
       grid_options:
         columns: 4
-    - type: button
+    - type: tile
+      entity: button.aspiradora_reset_filter_life
       name: Filtro
       icon: mdi:air-filter
-      tap_action:
+      hide_state: true
+      tap_action: &filtro
         action: perform-action
         perform_action: button.press
         target:
           entity_id: button.aspiradora_reset_filter_life
         confirmation:
           text: ¿Reiniciar el contador del filtro?
+      icon_tap_action: *filtro
       grid_options:
         columns: 4
-    - type: button
+    - type: tile
+      entity: button.aspiradora_reset_mop_life
       name: Mopa
       icon: mdi:water
-      tap_action:
+      hide_state: true
+      tap_action: &mopa
         action: perform-action
         perform_action: button.press
         target:
           entity_id: button.aspiradora_reset_mop_life
         confirmation:
           text: ¿Reiniciar el contador de la mopa?
+      icon_tap_action: *mopa
       grid_options:
         columns: 4
     - type: markdown
-      content: |
-        El cepillo lateral no tiene botón acá: su contador se reinicia desde la app Mi Home.
+      content: El cepillo lateral no tiene botón acá; su contador se reinicia desde la app Mi Home.
       grid_options:
         columns: 12

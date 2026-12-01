@@ -27,8 +27,8 @@
 # vacuums in between, or when the mop is off or the base is out of water.
 # Somebody coming home doesn't stop it: it finishes.
 #
-# SOME ROOMS AT MIDNIGHT. At 00:00 it cleans the rooms listed on the dashboard
-# (`input_text.aspiradora_ambientes_noche`, names separated by commas) if
+# SOME ROOMS AT MIDNIGHT. At 00:00 it cleans the rooms ticked on the dashboard
+# (`input_boolean.aspiradora_noche_<room>`, each NAMED after its room) if
 # somebody was home in the last 24 h (`sensor.casa_ocupada_24_h`) and
 # `aspiradora_noche` is on, after the living-room TV goes off if it's on.
 # Rooms go by NAME, set in the Mi Home app: the robot numbers them (3, 4, ...)
@@ -63,6 +63,24 @@ input_boolean:
   aspiradora_pausa_tele:
     name: Aspiradora - pausada por la tele
     icon: mdi:television-pause
+  # The midnight rooms. The script reads each one's NAME as the room's name in
+  # the Mi Home app, so a room renamed there is renamed here (and in its
+  # `aspirar_*` script).
+  aspiradora_noche_cocina:
+    name: Cocina
+    icon: mdi:stove
+  aspiradora_noche_sala_de_estar:
+    name: Sala de estar
+    icon: mdi:sofa
+  aspiradora_noche_dormitorio:
+    name: Dormitorio
+    icon: mdi:bed
+  aspiradora_noche_oficina:
+    name: Oficina
+    icon: mdi:desk
+  aspiradora_noche_bano:
+    name: Baño
+    icon: mdi:shower
 
 input_datetime:
   aspiradora_ultima_completa:
@@ -85,12 +103,6 @@ input_number:
     step: 1
     mode: box
     unit_of_measurement: días
-
-input_text:
-  aspiradora_ambientes_noche:
-    name: Aspiradora - ambientes de la noche
-    icon: mdi:floor-plan
-    max: 255
 
 sensor:
   - platform: history_stats
@@ -116,16 +128,19 @@ script:
       ambientes:
         description: >-
           Ambientes separados por coma, con el nombre que tienen en la app Mi Home.
-          Sin esto, los de la medianoche.
+          Sin esto, los tildados para la medianoche.
         selector:
           text:
     sequence:
       - variables:
           mapa: >-
             {{ ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) }}
+          tildados: >-
+            {{ states.input_boolean | selectattr('entity_id', 'match', 'input_boolean\.aspiradora_noche_')
+               | selectattr('state', 'eq', 'on') | map(attribute='name') | list }}
           # Unnamed rooms read "", so blanks must not reach the lookup.
           nombres: >-
-            {{ (ambientes | default(states('input_text.aspiradora_ambientes_noche'))).split(',')
+            {{ (ambientes.split(',') if ambientes is defined else tildados)
                | map('trim') | reject('in', ['', 'unknown', 'unavailable']) | list }}
           ids: "{{ mapa | selectattr('name', 'in', nombres) | map(attribute='id') | join(',') }}"
       - if:
