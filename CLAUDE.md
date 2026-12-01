@@ -587,6 +587,17 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   cycle recovers it — so the HA scripts send one command per press and the
   `shell_command` retries 3× at most. Protocol, program table and the measured
   presets in docs/lavarropas-candy.md §8.
+- **home-assistant — the robot vacuum is Xiaomi Miot over local miIO.** The
+  Xiaomi S40 Pro (`xiaomi.vacuum.ov71gl`) is a host/token config entry
+  (`aspiradora.lan` + the device token, `.storage` only), driven by
+  `packages/aspiradora.yaml`. Room cleans are MIoT action 2.16 with the room ids
+  as ONE plain string (`"4,5"`; a JSON list is accepted and ignored, as verified
+  on the sibling S40 `ov81gl`), and rooms are looked up by their Mi Home name
+  (unnamed ones all read `""`). Whole-house vs room = `vacuum.sweep_type` 1 vs 3.
+  The package's `xiaomi_miot: translations` must leave `vacuum.status` alone: the
+  integration matches the English status text to set the vacuum's state. The
+  kids' room (stairs without a railing) must stay off the robot's map. See
+  docs/home-assistant.md#robot-vacuum.
 - **psy-sampler — public image, click-free by lanes.**
   `imagePullSecrets: []` because the image only holds what anyone downloads from
   psy.agu.com.ar; GHCR creates the package PRIVATE on the first CI push, so it must
