@@ -111,7 +111,7 @@ views:
       title: Cómo limpia
       entities:
       - entity: select.aspiradora_sweep_mop_type
-        name: Modo (▶ y automático)
+        name: Modo (▶)
       - entity: select.aspiradora_mode
         name: Succión
       - entity: select.aspiradora_mop_water_output_level
@@ -143,6 +143,8 @@ views:
       entities:
       - entity: input_boolean.aspiradora_automatica
         name: Limpiar cuando no hay nadie
+      - entity: input_number.aspiradora_trapear_cada
+        name: Trapear cada
       state_color: true
       grid_options:
         columns: 12
@@ -150,13 +152,17 @@ views:
       content: |
         Cuando no queda nadie en casa (ni el celu de Fede ni el de Irupé en el
         Wi-Fi) durante **15 minutos**, entre las **8 y las 21**, limpia **toda la
-        casa** con el modo de arriba. Lo hace **una vez por día** como mucho, y
-        solo si alguien estuvo en casa desde la última vez: en un viaje largo
-        limpia el primer día y después no. Si se quedan en casa personas que los
-        celus no muestran (los chicos con niñera, visitas), pausá la simulación de
-        presencia y tampoco arranca.
+        casa**: aspira y trapea cada tantos días (el número de arriba) y los otros
+        solo aspira. Lo hace **una vez por día** como mucho, y solo si alguien
+        estuvo en casa desde la última vez: en un viaje largo limpia el primer día
+        y después no. Si vuelven mientras limpia, termina. Si se quedan en casa
+        personas que los celus no muestran (los chicos con niñera, visitas),
+        pausá la simulación de presencia y tampoco arranca.
 
         {% set t = state_attr('input_datetime.aspiradora_ultima_completa', 'timestamp') | float(0) -%}
+        {%- set tr = state_attr('input_datetime.aspiradora_ultimo_trapeado', 'timestamp') | float(0) -%}
+        {%- set dias_tr = (now().date() - (tr | as_datetime | as_local).date()).days -%}
+        {%- set proxima = 'aspira y trapea' if is_state('binary_sensor.aspiradora_toca_trapear', 'on') else 'solo aspira' -%}
         {%- if is_state('input_boolean.aspiradora_automatica', 'off') -%}
         👉 Está apagado: no arranca sola.
         {%- elif is_state('binary_sensor.aspiradora_limpiando', 'on') -%}
@@ -166,7 +172,7 @@ views:
         {%- elif is_state('input_boolean.simulacion_presencia_pausa', 'on') -%}
         👉 La simulación de presencia está pausada: no arranca.
         {%- elif not is_state('binary_sensor.casa_ocupada', 'off') -%}
-        👉 Hay gente en casa: arranca 15 minutos después de que se vayan todos.
+        👉 Hay gente en casa: 15 minutos después de que se vayan todos, {{ proxima }}.
         {%- elif is_state('input_boolean.aspiradora_pendiente', 'off') -%}
         👉 La casa está vacía, pero nadie estuvo desde la última limpieza: no hace falta.
         {%- elif now().hour >= 21 -%}
@@ -176,8 +182,14 @@ views:
         {%- elif not is_state('vacuum.aspiradora', 'docked') -%}
         👉 La casa está vacía: arranca cuando vuelva a la base.
         {%- else -%}
-        👉 La casa está vacía: arranca en cuanto se cumplan los 15 minutos.
+        👉 La casa está vacía: en cuanto se cumplan los 15 minutos, {{ proxima }}.
         {%- endif %}
+        {%- if tr > 0 %}
+
+        🧽 Trapeó toda la casa por última vez {{ 'hoy' if dias_tr == 0 else ('ayer' if dias_tr == 1 else 'hace ' ~ dias_tr ~ ' días') }}.
+        {%- endif %}
+
+        📺 Si prenden la tele del living mientras limpia, se pausa y sigue cuando la apagan.
       grid_options:
         columns: 12
     - type: entities
@@ -192,7 +204,8 @@ views:
     - type: markdown
       content: |
         A las **00:00** limpia el ambiente elegido, si hubo alguien en casa en
-        las últimas 24 horas. Los ambientes son los que tienen nombre en la app
+        las últimas 24 horas; si la tele del living está prendida, espera a que la
+        apaguen (hasta las 3). Los ambientes son los que tienen nombre en la app
         Mi Home.
 
         {% set ambiente = states('input_text.aspiradora_ambiente_noche') -%}
@@ -285,7 +298,8 @@ views:
         | {{ '⚠️ ' if 0 <= v < 10 else '' }}{{ nombre }} | {{ v ~ ' %' if v >= 0 else '—' }} | {{ (horas | int) ~ ' h' if horas | is_number else '—' }} |
         {%- endfor %}
 
-        Al cambiar una pieza, reiniciá su contador en **Ajustes**.
+        Cuando a una pieza le queda menos del 10 %, se anota sola en la **lista de
+        la compra**. Al cambiarla, reiniciá su contador en **Ajustes**.
       grid_options:
         columns: 12
 

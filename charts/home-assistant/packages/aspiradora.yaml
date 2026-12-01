@@ -14,22 +14,37 @@
 #     turns on when the house empties and off when such a clean starts, so a
 #     long trip cleans once, not every morning;
 #   - no whole-house clean today (`aspiradora_ultima_completa`), whoever
-#     started it: one from the app or the dashboard counts too.
-# Whole-house = the robot's sweep type 1 (Global). A room clean (type 3, like
-# the midnight one below) changes neither, since it leaves the rest undone.
+#     started it: one from the app or the dashboard counts too;
 #   - it's on its base, `aspiradora_automatica` is on and the presence
 #     simulation isn't paused (that pause means somebody HA can't see is home:
 #     kids with a babysitter, guests).
+# Whole-house = the robot's sweep type 1 (Global). A room clean (type 3, like
+# the midnight one below) changes neither, since it leaves the rest undone.
 # It checks when the house empties, at 08:00 (a house that emptied before the
 # window opened) and when the robot has been back on its base 5 min (it was
-# off the base when the house emptied). It cleans with the robot's own
-# settings (mode, suction, passes), set on the dashboard or in the app.
+# off the base when the house emptied). It mops every
+# `aspiradora_trapear_cada` days (since `aspiradora_ultimo_trapeado`) and only
+# vacuums in between, or when the mop is off or the base is out of water.
+# Somebody coming home doesn't stop it: it finishes.
 #
 # ONE ROOM AT MIDNIGHT. At 00:00 it cleans the room picked on the dashboard
 # (`select.aspiradora_ambiente_noche`, the room names of the robot's map) if
 # somebody was home in the last 24 h (`sensor.casa_ocupada_24_h`) and
-# `aspiradora_noche` is on. Rooms go by NAME, set in the Mi Home app: the robot
-# numbers them (3, 4, ...) and a new map renumbers them.
+# `aspiradora_noche` is on, after the living-room TV goes off if it's on.
+# Rooms go by NAME, set in the Mi Home app: the robot numbers them (3, 4, ...)
+# and a new map renumbers them.
+#
+# THE TV. When the living-room TV comes on mid-clean the robot pauses, and it
+# carries on when the TV goes off if it's still paused (`aspiradora_pausa_tele`
+# remembers it was the TV). A clean started while the TV is already on is left
+# alone: somebody chose it.
+#
+# SPARE PARTS. A brush, the filter or the mop dropping under 10 % goes on the
+# shopping list.
+#
+# The kids' room (up the stairs, which have no railing) is NOT on the robot's
+# map and must stay off it: every whole-house clean here goes wherever the map
+# reaches.
 # ────────────────────────────────────────────────────────────────────────────
 
 # No `initial`: the state is restored across restarts, and a brand-new helper
@@ -44,6 +59,9 @@ input_boolean:
   aspiradora_noche:
     name: Aspiradora - limpiar un ambiente a la medianoche
     icon: mdi:weather-night
+  aspiradora_pausa_tele:
+    name: Aspiradora - pausada por la tele
+    icon: mdi:television-pause
 
 input_datetime:
   aspiradora_ultima_completa:
@@ -51,6 +69,21 @@ input_datetime:
     icon: mdi:calendar-check
     has_date: true
     has_time: true
+  aspiradora_ultimo_trapeado:
+    name: Aspiradora - última vez que trapeó toda la casa
+    icon: mdi:water-check
+    has_date: true
+    has_time: true
+
+input_number:
+  aspiradora_trapear_cada:
+    name: Aspiradora - trapear cada
+    icon: mdi:water
+    min: 1
+    max: 7
+    step: 1
+    mode: box
+    unit_of_measurement: días
 
 # What `select.aspiradora_ambiente_noche` holds.
 input_text:
@@ -124,6 +157,19 @@ template:
         icon: mdi:robot-vacuum
         state: "{{ is_state('vacuum.aspiradora', 'cleaning') }}"
         availability: "{{ has_value('vacuum.aspiradora') }}"
+
+      # Whether the next automatic whole-house clean mops: `trapear_cada` days
+      # since the last one that did, with the mop on and water in the base.
+      - name: Aspiradora toca trapear
+        unique_id: aspiradora_toca_trapear
+        default_entity_id: binary_sensor.aspiradora_toca_trapear
+        icon: mdi:water
+        state: >-
+          {%- set ultimo = state_attr('input_datetime.aspiradora_ultimo_trapeado', 'timestamp') | float(0) %}
+          {%- set dias = (now().date() - (ultimo | as_datetime | as_local).date()).days %}
+          {{ dias >= states('input_number.aspiradora_trapear_cada') | int(2)
+             and is_state('binary_sensor.aspiradora_mop_status', 'on')
+             and state_attr('vacuum.aspiradora', 'vacuum.water_tank_status') != 1 }}
 
   - sensor:
       # The robot's status code (MIoT 2.2), in Spanish. The integration's own
@@ -214,7 +260,8 @@ automation:
     alias: Aspiradora - Limpiar cuando queda la casa vacía
     description: >-
       Cuando no queda nadie en casa (ni el celular de Fede ni el de Irupé en el
-      Wi-Fi) durante 15 minutos, entre las 8 y las 21, arranca la aspiradora.
+      Wi-Fi) durante 15 minutos, entre las 8 y las 21, limpia toda la casa: aspira
+      y trapea cada tantos días (el número del panel) y los otros solo aspira.
       Una vez por día, y solo si alguien estuvo en casa desde la última limpieza.
     trigger:
       - platform: state
@@ -251,16 +298,21 @@ automation:
         value_template: >-
           {{ state_attr('input_datetime.aspiradora_ultima_completa', 'timestamp') | float(0) < today_at().timestamp() }}
     action:
-      - action: vacuum.start
+      # Whole-house in either mode, picked per run: the robot's own mode
+      # (the dashboard's "Modo") isn't touched.
+      - action: button.press
         target:
-          entity_id: vacuum.aspiradora
+          entity_id: >-
+            {{ 'button.aspiradora_start_sweep_mop' if is_state('binary_sensor.aspiradora_toca_trapear', 'on')
+               else 'button.aspiradora_start_only_sweep' }}
     mode: single
 
   - id: aspiradora_noche
     alias: Aspiradora - Limpiar un ambiente a la medianoche
     description: >-
       A las 00:00 limpia el ambiente elegido en el panel de la aspiradora, si
-      hubo alguien en casa en las últimas 24 horas.
+      hubo alguien en casa en las últimas 24 horas. Si la tele del living está
+      prendida, espera a que la apaguen (hasta las 3).
     trigger:
       - platform: time
         at: "00:00:00"
@@ -271,10 +323,13 @@ automation:
       - condition: numeric_state
         entity_id: sensor.casa_ocupada_24_h
         above: 0
+    action:
+      - wait_template: "{{ not is_state('media_player.tv_sala', 'on') }}"
+        timeout: "03:00:00"
+        continue_on_timeout: false
       - condition: state
         entity_id: vacuum.aspiradora
         state: docked
-    action:
       - action: script.aspiradora_limpiar_ambiente
     mode: single
 
@@ -319,6 +374,98 @@ automation:
               entity_id: input_datetime.aspiradora_ultima_completa
             data:
               timestamp: "{{ now().timestamp() }}"
+          # Mop, Sweep Mop or Sweep Before Mopping.
+          - if:
+              - condition: template
+                value_template: "{{ state_attr('vacuum.aspiradora', 'vacuum.sweep_mop_type') in [2, 3, 4] }}"
+            then:
+              - action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.aspiradora_ultimo_trapeado
+                data:
+                  timestamp: "{{ now().timestamp() }}"
+    mode: queued
+
+  # Only the TV coming on mid-clean pauses it, never a clean started while it's
+  # on. `from: "off"` / `to: "off"` keep an unavailable TV (HA or webOS
+  # restarting) from doing either.
+  - id: aspiradora_tele
+    alias: Aspiradora - Pausar mientras está la tele del living
+    description: >-
+      Si prenden la tele del living mientras la aspiradora limpia, la pausa; cuando
+      la apagan, sigue.
+    trigger:
+      - platform: state
+        entity_id: media_player.tv_sala
+        from: "off"
+        to: "on"
+        id: prendieron
+      - platform: state
+        entity_id: media_player.tv_sala
+        from: "on"
+        to: "off"
+        id: apagaron
+    action:
+      - if:
+          - condition: trigger
+            id: prendieron
+        then:
+          - condition: state
+            entity_id: vacuum.aspiradora
+            state: cleaning
+          - action: vacuum.pause
+            target:
+              entity_id: vacuum.aspiradora
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.aspiradora_pausa_tele
+        else:
+          - condition: state
+            entity_id: input_boolean.aspiradora_pausa_tele
+            state: "on"
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.aspiradora_pausa_tele
+          # Only while it still waits where it stopped: back on its base or
+          # stopped by hand in the meantime, the clean is somebody else's call.
+          - condition: state
+            entity_id: vacuum.aspiradora
+            state: paused
+          - action: button.press
+            target:
+              entity_id: button.aspiradora_continue_sweep
+    mode: queued
+
+  # numeric_state fires on the crossing only, so each part goes on the list
+  # once per wear-out, not on every reading under 10 %.
+  - id: aspiradora_repuestos
+    alias: Aspiradora - Anotar repuestos en la lista de la compra
+    description: >-
+      Cuando a un cepillo, al filtro o a la mopa les queda menos del 10 % de vida
+      útil, los anota en la lista de la compra.
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.aspiradora_main_brush_life_level
+        below: 10
+        id: Cepillo principal de la aspiradora
+      - platform: numeric_state
+        entity_id: sensor.aspiradora_side_brush_life_level
+        below: 10
+        id: Cepillo lateral de la aspiradora
+      - platform: numeric_state
+        entity_id: sensor.aspiradora_filter_life_level
+        below: 10
+        id: Filtro de la aspiradora
+      - platform: numeric_state
+        entity_id: sensor.aspiradora_mop_life_level
+        below: 10
+        id: Mopas de la aspiradora
+    action:
+      - action: todo.add_item
+        target:
+          entity_id: todo.lista_de_la_compra
+        data:
+          item: "{{ trigger.id }}"
     mode: queued
 
   - id: aspiradora_trabada

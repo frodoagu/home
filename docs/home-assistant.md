@@ -1177,6 +1177,23 @@ adds:
   empty pick matches nothing. The script calls MIoT action 2.16 with the id as
   a plain string (`"4"`, `"4,5"`; a JSON list is accepted and ignored) and asks
   again, up to three times, if the robot is still idle on its base 3 min later.
+- **Mopping every N days.** The automatic whole-house clean presses
+  `start_sweep_mop` when `binary_sensor.aspiradora_toca_trapear` is on
+  (`input_number.aspiradora_trapear_cada` days since
+  `input_datetime.aspiradora_ultimo_trapeado`, mop on, water in the base) and
+  `start_only_sweep` otherwise, so the robot's own mode setting stays the user's.
+  A whole-house clean in a mopping mode, from anywhere, stamps the date.
+  Somebody coming home mid-clean doesn't stop it.
+- **The living-room TV.** `media_player.tv_sala` (the webOS-backed entity, not
+  the assumed-state IR one) coming on mid-clean pauses the robot; going off
+  resumes it with `continue_sweep` if it's still paused
+  (`input_boolean.aspiradora_pausa_tele`). A clean started with the TV already on
+  is left alone, and the midnight clean waits (until 03:00) for the TV to go off.
+- **Spare parts.** A brush, the filter or the mop crossing below 10 % adds an
+  item to `todo.lista_de_la_compra`.
+- **The kids' room stays off the map.** It's up a staircase with no railing;
+  every whole-house clean goes wherever the map reaches, so it must not be
+  mapped.
 - **A push when it gets stuck** (`vacuum.aspiradora` in `error` for a minute).
 - **Spanish labels.** `sensor.aspiradora_estado` maps the status code, and the
   `xiaomi_miot: translations` block renames the select options; Xiaomi Miot maps
