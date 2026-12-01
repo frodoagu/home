@@ -50,11 +50,13 @@
 #   - `aspiradora_en_automatico`: set by the empty-house and midnight
 #     automations as they start it (cleared at the end, or after 15 min on the
 #     base if the robot never left);
-#   - `aspiradora_trapeo`: the robot reported mopping (MIoT 2.96 = 2);
-#   - `aspiradora_ambientes_tarea`: its rooms, from 2.40 while it cleans. The
-#     robot drops them from 2.40 once back on its base, and it never says which
-#     room it's in, so "when it finishes the kitchen" can only be "when a clean
-#     that included the kitchen ends".
+#   - `aspiradora_trapeo`: the robot reported mopping (MIoT 2.96 = 2), read
+#     the same way;
+#   - `aspiradora_ambientes_tarea`: its rooms, read from the robot (2.40, or
+#     "toda la casa" for sweep type 1) once a minute while it's off its base.
+#     The robot drops them from 2.40 once back on its base, and it never says
+#     which room it's in (2.10.4 stays empty), so "when it finishes the
+#     kitchen" can only be "when a clean that included the kitchen ends".
 # The end of a clean is the robot charging again (status 2 or 9): a recharge
 # mid-clean is 3 and a mop wash mid-clean is 7/12/20.
 #
@@ -428,65 +430,84 @@ automation:
       - action: script.aspiradora_limpiar_ambientes
     mode: single
 
+  # The integration's copies of these lag (a kitchen clean's room list showed
+  # up 8 min in, after the robot paused), so while the robot is off its base
+  # this asks the robot itself once a minute. A mid-clean mop wash docks it and
+  # ends the loop; leaving again starts a new one.
   - id: aspiradora_anotar_tarea
     alias: Aspiradora - Anotar la limpieza en curso
     description: >-
-      Mientras limpia, anota qué ambientes limpia y si trapea, para saber al final
-      qué aires prender para secar. Si una limpieza automática nunca arrancó,
-      borra la marca a los 15 minutos.
+      Mientras limpia, le pregunta a la aspiradora cada minuto qué ambientes está
+      limpiando y si trapea, para saber al final qué aires prender para secar.
     trigger:
-      - platform: state
-        entity_id: vacuum.aspiradora
-        attribute: vacuum.current_cleaning_config
-        id: ambientes
       - platform: state
         entity_id: binary_sensor.aspiradora_limpiando
         from: "off"
         to: "on"
-        id: ambientes
-      - platform: template
-        value_template: "{{ state_attr('vacuum.aspiradora', 'vacuum.sweep_mop_status') == 2 }}"
-        id: trapea
+    action:
+      - repeat:
+          while:
+            - condition: template
+              value_template: "{{ not is_state('vacuum.aspiradora', 'docked') and repeat.index <= 300 }}"
+          sequence:
+            - action: xiaomi_miot.get_properties
+              continue_on_error: true
+              data:
+                entity_id: vacuum.aspiradora
+                mapping:
+                  - siid: 2
+                    piid: 40
+                  - siid: 2
+                    piid: 96
+                  - siid: 2
+                    piid: 5
+              response_variable: leido
+            - variables:
+                datos: "{{ leido if leido is defined and leido is mapping else {} }}"
+                cfg: "{{ (datos.get('vacuum.current_cleaning_config') or '{}') | from_json }}"
+            # 2.96 = 2: mopping.
+            - if:
+                - condition: template
+                  value_template: "{{ datos.get('vacuum.sweep_mop_status') == 2 }}"
+              then:
+                - action: input_boolean.turn_on
+                  target:
+                    entity_id: input_boolean.aspiradora_trapeo
+            # Its rooms, or "toda la casa" for sweep type 1 (Global).
+            - if:
+                - condition: template
+                  value_template: "{{ cfg.rooms | default([]) | count > 0 or datos.get('vacuum.sweep_type') == 1 }}"
+              then:
+                - action: input_text.set_value
+                  target:
+                    entity_id: input_text.aspiradora_ambientes_tarea
+                  data:
+                    value: >-
+                      {%- set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) %}
+                      {%- if cfg.rooms | default([]) %}
+                      {{- mapa | selectattr('id', 'in', cfg.rooms) | map(attribute='name') | join(', ') }}
+                      {%- else %}toda la casa{% endif %}
+            - delay: "00:01:00"
+    mode: single
+
+  # An automatic start that never got the robot off its base would otherwise
+  # mark the next clean, one started by hand, as automatic.
+  - id: aspiradora_automatico_sin_arrancar
+    alias: Aspiradora - Borrar la marca de automática si no arrancó
+    description: >-
+      Si una limpieza automática no arrancó (la aspiradora lleva 15 minutos en la
+      base), borra la marca para que la próxima a mano no cuente como automática.
+    trigger:
       - platform: template
         value_template: >-
           {{ is_state('vacuum.aspiradora', 'docked')
              and is_state('input_boolean.aspiradora_en_automatico', 'on') }}
         for: "00:15:00"
-        id: no_arranco
     action:
-      - choose:
-          - conditions:
-              - condition: trigger
-                id: trapea
-            sequence:
-              - action: input_boolean.turn_on
-                target:
-                  entity_id: input_boolean.aspiradora_trapeo
-          - conditions:
-              - condition: trigger
-                id: no_arranco
-            sequence:
-              - action: input_boolean.turn_off
-                target:
-                  entity_id: input_boolean.aspiradora_en_automatico
-          - conditions:
-              - condition: trigger
-                id: ambientes
-              - condition: state
-                entity_id: vacuum.aspiradora
-                state: cleaning
-            sequence:
-              - action: input_text.set_value
-                target:
-                  entity_id: input_text.aspiradora_ambientes_tarea
-                data:
-                  value: >-
-                    {%- set cfg = (state_attr('vacuum.aspiradora', 'vacuum.current_cleaning_config') or '{}') | from_json %}
-                    {%- set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) %}
-                    {%- if cfg.rooms | default([]) %}
-                    {{- mapa | selectattr('id', 'in', cfg.rooms) | map(attribute='name') | join(', ') }}
-                    {%- else %}toda la casa{% endif %}
-    mode: queued
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.aspiradora_en_automatico
+    mode: single
 
   - id: aspiradora_secar
     alias: Aspiradora - Secar con los aires al terminar

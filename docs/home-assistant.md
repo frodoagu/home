@@ -1210,10 +1210,13 @@ adds:
   (10 min, `restore: true`) turns off those still in dry. Automatic cleans never
   do: the empty-house and midnight automations turn on
   `input_boolean.aspiradora_en_automatico` as they start the robot. The robot
-  never reports which room it's in and drops the room list from MIoT 2.40 once
-  back on its base, so `automation.aspiradora_anotar_tarea` copies the rooms
-  into `input_text.aspiradora_ambientes_tarea` while it cleans and notes mopping
-  (2.96 = 2) in `input_boolean.aspiradora_trapeo`. "When it finishes the kitchen"
+  never reports which room it's in (`vacuum_position` stays empty) and drops the
+  room list from MIoT 2.40 once back on its base, so
+  `automation.aspiradora_anotar_tarea` asks the robot once a minute while it's off
+  its base and copies the rooms into `input_text.aspiradora_ambientes_tarea` and
+  mopping (2.96 = 2) into `input_boolean.aspiradora_trapeo`. It asks rather than
+  reading the integration's attributes because those lag: a kitchen clean's
+  room list showed up 8 min in. "When it finishes the kitchen"
   is therefore "when a clean that included the kitchen ends", which is the robot
   charging again (status 2 or 9; a recharge mid-clean is 3, a mop wash 7/12/20).
 - **Spare parts.** A brush, the filter or the mop crossing below 10 % adds an
