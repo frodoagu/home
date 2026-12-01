@@ -1168,15 +1168,21 @@ adds:
   (Global) 30 s in; a room clean reads 3 (Area) and touches neither the flag nor
   `input_datetime.aspiradora_ultima_completa`, so it never stands in for the
   day's clean. Cleans from the app count the same way.
-- **One room at midnight.** At 00:00, if somebody was home in the last 24 h
+- **Some rooms at midnight.** At 00:00, if somebody was home in the last 24 h
   (`sensor.casa_ocupada_24_h`, history_stats) and
-  `input_boolean.aspiradora_noche` is on, `script.aspiradora_limpiar_ambiente`
-  cleans the room picked in `select.aspiradora_ambiente_noche`. Rooms go by the
-  **name** given in the Mi Home app (the map's `room_information`); the robot's
-  ids (3, 4…) change with a new map, and unnamed rooms all read `""`, so an
-  empty pick matches nothing. The script calls MIoT action 2.16 with the id as
-  a plain string (`"4"`, `"4,5"`; a JSON list is accepted and ignored) and asks
-  again, up to three times, if the robot is still idle on its base 3 min later.
+  `input_boolean.aspiradora_noche` is on, `script.aspiradora_limpiar_ambientes`
+  cleans the rooms listed in `input_text.aspiradora_ambientes_noche` (names
+  separated by commas; today Cocina, Sala de estar, Baño). Rooms go by the
+  **name** given in the Mi Home app (the map's `room_information`, refreshed by
+  the integration every ~16 min); the robot's ids (3, 4…) change with a new map,
+  and unnamed rooms all read `""`, so blanks never reach the lookup. The script
+  calls MIoT action 2.16 with the ids as one plain string (`"3,6,7"`; a JSON list
+  is accepted and ignored) and asks again, up to three times, if the robot is
+  still idle on its base 3 min later. It's hidden in the entity registry so
+  Google Home doesn't list it.
+- **One Google Home scene per room**: `script.aspirar_cocina`, `_sala_de_estar`,
+  `_dormitorio`, `_oficina`, `_bano` ("Ok Google, activá aspirar cocina"). They
+  carry the room names, so a room renamed in the app needs its script renamed.
 - **Mopping every N days.** The automatic whole-house clean presses
   `start_sweep_mop` when `binary_sensor.aspiradora_toca_trapear` is on
   (`input_number.aspiradora_trapear_cada` days since
@@ -1208,8 +1214,8 @@ adds:
 > Fresh-PVC recovery: install Xiaomi Miot from the Marketplace, restart, add it
 > as *host/token* with `aspiradora.lan` and the token, then rename the entities
 > to `*.aspiradora_*`, hide all but the vacuum, set its name and alias, and turn
-> `input_boolean.aspiradora_automatica` and `aspiradora_noche` on and pick the
-> midnight room. The token comes from
+> `input_boolean.aspiradora_automatica` and `aspiradora_noche` on, list the
+> midnight rooms and hide `script.aspiradora_limpiar_ambientes`. The token comes from
 > [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)
 > (server `us`) and changes whenever the robot is paired again in Mi Home.
 

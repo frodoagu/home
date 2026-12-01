@@ -196,38 +196,46 @@ views:
       state_color: true
       entities:
       - entity: input_boolean.aspiradora_noche
-        name: Limpiar un ambiente a la medianoche
-      - entity: select.aspiradora_ambiente_noche
-        name: Ambiente
+        name: Limpiar ambientes a la medianoche
+      - entity: input_text.aspiradora_ambientes_noche
+        name: Ambientes (separados por coma)
       grid_options:
         columns: 12
     - type: markdown
       content: |
-        A las **00:00** limpia el ambiente elegido, si hubo alguien en casa en
-        las últimas 24 horas; si la tele del living está prendida, espera a que la
-        apaguen (hasta las 3). Los ambientes son los que tienen nombre en la app
-        Mi Home.
+        A las **00:00** limpia esos ambientes, si hubo alguien en casa en las
+        últimas 24 horas; si la tele del living está prendida, espera a que la
+        apaguen (hasta las 3).
 
-        {% set ambiente = states('input_text.aspiradora_ambiente_noche') -%}
-        {%- set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) -%}
+        {% set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) | map(attribute='name') | reject('eq', '') | list -%}
+        {%- set elegidos = states('input_text.aspiradora_ambientes_noche').split(',') | map('trim') | reject('in', ['', 'unknown', 'unavailable']) | list -%}
+        {%- set validos = elegidos | select('in', mapa) | list -%}
+        {%- set raros = elegidos | reject('in', mapa) | list -%}
         {%- set horas = states('sensor.casa_ocupada_24_h') | float(0) -%}
         {%- if is_state('input_boolean.aspiradora_noche', 'off') -%}
         👉 Está apagado.
-        {%- elif ambiente in ['', 'unknown', 'unavailable'] or ambiente not in mapa | map(attribute='name') | list -%}
-        👉 Falta elegir un ambiente con nombre: ponele nombre en la app y elegilo arriba.
+        {%- elif not validos -%}
+        👉 Falta escribir arriba algún ambiente del mapa.
         {%- elif horas > 0 -%}
-        👉 Esta noche limpia **{{ ambiente }}** (hubo gente {{ horas | round(1) | string | replace('.', ',') }} h en las últimas 24 h).
+        👉 Esta noche limpia **{{ validos | join(', ') }}** (hubo gente {{ horas | round(1) | string | replace('.', ',') }} h en las últimas 24 h).
         {%- else -%}
         👉 Nadie estuvo en casa en las últimas 24 h: esta noche no limpia.
         {%- endif %}
+        {%- if raros %}
+
+        ⚠️ No están en el mapa: {{ raros | join(', ') }}.
+        {%- endif %}
+
+        Ambientes del mapa: {{ mapa | join(', ') if mapa else 'ninguno con nombre todavía' }}. En Google
+        Home, cada uno es una escena: *"Ok Google, activá aspirar cocina"*.
       grid_options:
         columns: 12
     - type: button
-      name: Limpiar ese ambiente ahora
+      name: Limpiar esos ambientes ahora
       icon: mdi:floor-plan
       tap_action:
         action: perform-action
-        perform_action: script.aspiradora_limpiar_ambiente
+        perform_action: script.aspiradora_limpiar_ambientes
       grid_options:
         columns: 12
 

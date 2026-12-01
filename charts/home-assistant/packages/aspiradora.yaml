@@ -27,12 +27,13 @@
 # vacuums in between, or when the mop is off or the base is out of water.
 # Somebody coming home doesn't stop it: it finishes.
 #
-# ONE ROOM AT MIDNIGHT. At 00:00 it cleans the room picked on the dashboard
-# (`select.aspiradora_ambiente_noche`, the room names of the robot's map) if
+# SOME ROOMS AT MIDNIGHT. At 00:00 it cleans the rooms listed on the dashboard
+# (`input_text.aspiradora_ambientes_noche`, names separated by commas) if
 # somebody was home in the last 24 h (`sensor.casa_ocupada_24_h`) and
 # `aspiradora_noche` is on, after the living-room TV goes off if it's on.
 # Rooms go by NAME, set in the Mi Home app: the robot numbers them (3, 4, ...)
-# and a new map renumbers them.
+# and a new map renumbers them. Each room is also a Google Home scene
+# (`script.aspirar_*`).
 #
 # THE TV. When the living-room TV comes on mid-clean the robot pauses, and it
 # carries on when the TV goes off if it's still paused (`aspiradora_pausa_tele`
@@ -57,7 +58,7 @@ input_boolean:
     name: Aspiradora - hay que limpiar
     icon: mdi:broom
   aspiradora_noche:
-    name: Aspiradora - limpiar un ambiente a la medianoche
+    name: Aspiradora - limpiar ambientes a la medianoche
     icon: mdi:weather-night
   aspiradora_pausa_tele:
     name: Aspiradora - pausada por la tele
@@ -85,12 +86,11 @@ input_number:
     mode: box
     unit_of_measurement: días
 
-# What `select.aspiradora_ambiente_noche` holds.
 input_text:
-  aspiradora_ambiente_noche:
-    name: Aspiradora - ambiente de la noche
+  aspiradora_ambientes_noche:
+    name: Aspiradora - ambientes de la noche
     icon: mdi:floor-plan
-    max: 100
+    max: 255
 
 sensor:
   - platform: history_stats
@@ -105,33 +105,34 @@ sensor:
 script:
   # MIoT action 2.16 (start-vacuum-room-sweep) takes the room ids as ONE plain
   # string ("4", or "4,5"): a JSON list ("[4]") is accepted and does nothing.
-  # `params` is a whole-list template so the id stays a string: an item
-  # template rendering "4" would come out as the number 4.
-  aspiradora_limpiar_ambiente:
-    alias: Aspiradora - limpiar un ambiente
+  # `params` is a whole-list template so the ids stay a string: an item
+  # template rendering "4" would come out as the number 4. Hidden in the entity
+  # registry, so Google Home lists only the per-room scenes below.
+  aspiradora_limpiar_ambientes:
+    alias: Aspiradora - limpiar ambientes
     icon: mdi:robot-vacuum
     mode: single
     fields:
-      ambiente:
+      ambientes:
         description: >-
-          Nombre del ambiente, como figura en la app Mi Home. Sin él, el elegido
-          en el panel de la aspiradora.
+          Ambientes separados por coma, con el nombre que tienen en la app Mi Home.
+          Sin esto, los de la medianoche.
         selector:
           text:
     sequence:
       - variables:
-          nombre: "{{ ambiente | default(states('input_text.aspiradora_ambiente_noche')) }}"
-          ambientes: >-
+          mapa: >-
             {{ ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) }}
-          # Unnamed rooms have name "", so an empty pick must not match them.
-          id: >-
-            {{ (ambientes | selectattr('name', 'eq', nombre) | map(attribute='id') | first | default(0))
-               if nombre not in ['', 'unknown', 'unavailable'] else 0 }}
+          # Unnamed rooms read "", so blanks must not reach the lookup.
+          nombres: >-
+            {{ (ambientes | default(states('input_text.aspiradora_ambientes_noche'))).split(',')
+               | map('trim') | reject('in', ['', 'unknown', 'unavailable']) | list }}
+          ids: "{{ mapa | selectattr('name', 'in', nombres) | map(attribute='id') | join(',') }}"
       - if:
           - condition: template
-            value_template: "{{ id | int(0) == 0 }}"
+            value_template: "{{ ids == '' }}"
         then:
-          - stop: No hay un ambiente con ese nombre en el mapa de la aspiradora.
+          - stop: Ninguno de esos ambientes está en el mapa de la aspiradora.
             error: true
       # Started = its status leaves idle / charging / charged (a pre-wash at
       # the base already counts). A robot asleep on its base has been seen to
@@ -143,11 +144,50 @@ script:
                 entity_id: vacuum.aspiradora
                 siid: 2
                 aiid: 16
-                params: "{{ [id | string] }}"
+                params: "{{ [ids | string] }}"
             - wait_template: >-
                 {{ state_attr('vacuum.aspiradora', 'vacuum.status') | int(0) not in [1, 2, 9] }}
               timeout: "00:03:00"
           until: "{{ wait.completed or repeat.index >= 3 }}"
+
+  # One Google Home scene per room ("Ok Google, activá aspirar cocina"): the
+  # google_assistant config exposes every script. The names are the rooms' in
+  # the Mi Home app, so renaming one there means renaming it here.
+  aspirar_cocina:
+    alias: Aspirar cocina
+    icon: mdi:robot-vacuum
+    sequence:
+      - action: script.aspiradora_limpiar_ambientes
+        data:
+          ambientes: Cocina
+  aspirar_sala_de_estar:
+    alias: Aspirar sala de estar
+    icon: mdi:robot-vacuum
+    sequence:
+      - action: script.aspiradora_limpiar_ambientes
+        data:
+          ambientes: Sala de estar
+  aspirar_dormitorio:
+    alias: Aspirar dormitorio
+    icon: mdi:robot-vacuum
+    sequence:
+      - action: script.aspiradora_limpiar_ambientes
+        data:
+          ambientes: Dormitorio
+  aspirar_oficina:
+    alias: Aspirar oficina
+    icon: mdi:robot-vacuum
+    sequence:
+      - action: script.aspiradora_limpiar_ambientes
+        data:
+          ambientes: Oficina
+  aspirar_bano:
+    alias: Aspirar baño
+    icon: mdi:robot-vacuum
+    sequence:
+      - action: script.aspiradora_limpiar_ambientes
+        data:
+          ambientes: Baño
 
 template:
   - binary_sensor:
@@ -235,26 +275,6 @@ template:
         state: "{{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_time }}"
         availability: *registro
 
-  - select:
-      - name: Aspiradora ambiente de la noche
-        unique_id: aspiradora_ambiente_noche
-        default_entity_id: select.aspiradora_ambiente_noche
-        icon: mdi:floor-plan
-        state: "{{ states('input_text.aspiradora_ambiente_noche') }}"
-        # The named rooms of the robot's map, plus the current pick so it
-        # still shows if it was renamed in the app.
-        options: >-
-          {%- set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) %}
-          {%- set nombres = mapa | map(attribute='name') | reject('eq', '') | list %}
-          {%- set actual = states('input_text.aspiradora_ambiente_noche') %}
-          {{- (nombres + ([actual] if actual not in nombres + ['', 'unknown', 'unavailable'] else [])) or ['Sin ambientes con nombre'] }}
-        select_option:
-          - action: input_text.set_value
-            target:
-              entity_id: input_text.aspiradora_ambiente_noche
-            data:
-              value: "{{ option }}"
-
 automation:
   - id: aspiradora_casa_vacia
     alias: Aspiradora - Limpiar cuando queda la casa vacía
@@ -308,9 +328,9 @@ automation:
     mode: single
 
   - id: aspiradora_noche
-    alias: Aspiradora - Limpiar un ambiente a la medianoche
+    alias: Aspiradora - Limpiar ambientes a la medianoche
     description: >-
-      A las 00:00 limpia el ambiente elegido en el panel de la aspiradora, si
+      A las 00:00 limpia los ambientes elegidos en el panel de la aspiradora, si
       hubo alguien en casa en las últimas 24 horas. Si la tele del living está
       prendida, espera a que la apaguen (hasta las 3).
     trigger:
@@ -330,7 +350,7 @@ automation:
       - condition: state
         entity_id: vacuum.aspiradora
         state: docked
-      - action: script.aspiradora_limpiar_ambiente
+      - action: script.aspiradora_limpiar_ambientes
     mode: single
 
   # `from: "on"` / `from: "off"`: an unavailable sensor (HA or Pi-hole
