@@ -44,7 +44,7 @@ views:
         {%- set mins = (states('sensor.aspiradora_cleaning_time') | float(0) / 60) | round | int %}
         {%- set progreso = state_attr('vacuum.aspiradora', 'vacuum.cleaning_progress') | int(-1) %}
         {%- if is_state('binary_sensor.aspiradora_limpiando', 'on') %}
-        🧹 **Limpiando:** {{ m2(area) }} m² en {{ mins }} min{{ ' · va por el ' ~ progreso ~ ' %' if progreso >= 0 else '' }}
+        🧹 **Limpiando{{ ' (automática)' if is_state('input_boolean.aspiradora_en_automatico', 'on') else '' }}:** {{ m2(area) }} m² en {{ mins }} min{{ ' · va por el ' ~ progreso ~ ' %' if progreso >= 0 else '' }}
         {%- elif t %}
         {%- set dias = (now().date() - (t | as_local).date()).days %}
         ✅ **Última limpieza:** {{ 'hoy' if dias == 0 else ('ayer' if dias == 1 else 'el ' ~ (t | as_local).strftime('%d/%m')) }} a las {{ (t | as_local).strftime('%H:%M') }} · {{ m2(area) }} m² en {{ mins }} min
@@ -333,7 +333,11 @@ views:
         🧽 Trapeó toda la casa {{ 'hoy' if dias_tr == 0 else ('ayer' if dias_tr == 1 else 'hace ' ~ dias_tr ~ ' días') }}.
         {%- endif %}
 
-        📺 Si prenden la tele del living mientras limpia, se pausa y sigue cuando la apagan.
+        🤖 Una limpieza automática no la corta nada (ni la tele ni que vuelvan).
+
+        📺 Si prenden la tele del living mientras limpia algo arrancado a mano, vuelve a la base.
+
+        🏠 Si la frenan fuera de la base, a los 30 segundos vuelve sola a cargar.
       grid_options:
         columns: 12
 

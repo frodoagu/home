@@ -1194,11 +1194,20 @@ adds:
   `start_only_sweep` otherwise, so the robot's own mode setting stays the user's.
   A whole-house clean in a mopping mode, from anywhere, stamps the date.
   Somebody coming home mid-clean doesn't stop it.
+- **Automatic cleans are never cut short.** The empty-house and midnight
+  automations turn on `input_boolean.aspiradora_en_automatico` as they start the
+  robot; it goes off once the robot has been back on its base 10 min (a mid-clean
+  mop wash is shorter). While it's on, neither the TV nor somebody coming home
+  stops it.
 - **The living-room TV.** `media_player.tv_sala` (the webOS-backed entity, not
-  the assumed-state IR one) coming on mid-clean pauses the robot; going off
-  resumes it with `continue_sweep` if it's still paused
-  (`input_boolean.aspiradora_pausa_tele`). A clean started with the TV already on
-  is left alone, and the midnight clean waits (until 03:00) for the TV to go off.
+  the assumed-state IR one) coming on during a clean started by hand sends the
+  robot back to its base (`stop_and_gocharge`), and it stays there. A clean
+  started with the TV already on is left alone, and the midnight clean waits
+  (until 03:00) for the TV to go off before starting.
+- **A stopped robot goes home.** Stopped off its base for 30 s (MIoT status 1,
+  Idle), whoever stopped it, it gets `vacuum.return_to_base`. Only status 1: a
+  recharge mid-clean (3, BreakCharging) also maps to the vacuum's `idle` state,
+  and sending it home then would end the clean. A pause is left alone.
 - **Spare parts.** A brush, the filter or the mop crossing below 10 % adds an
   item to `todo.lista_de_la_compra`.
 - **The kids' room stays off the map.** It's up a staircase with no railing;
