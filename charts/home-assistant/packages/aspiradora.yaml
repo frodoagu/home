@@ -35,14 +35,8 @@
 # and a new map renumbers them. Each room is also a Google Home scene
 # (`script.aspirar_*`).
 #
-# AUTOMATIC CLEANS ARE NEVER CUT SHORT. The two above turn on
-# `aspiradora_en_automatico` as they start the robot; it goes off once the robot
-# has been back on its base 10 min (a mop wash mid-clean is shorter). While it's
-# on, nothing here stops the robot: not the TV, not somebody coming home.
-#
-# THE TV. When the living-room TV comes on during a clean started by hand, the
-# robot stops and goes back to its base, and stays there. A clean started while
-# the TV is already on is left alone: somebody chose it.
+# NOTHING HERE STOPS A CLEAN: not the TV, not somebody coming home. The TV only
+# delays the midnight clean's start.
 #
 # A STOPPED ROBOT GOES HOME. Left stopped off its base (status 1, Idle) for
 # 30 s, from the app, Google, the dashboard or its own button, it goes back to
@@ -68,9 +62,6 @@ input_boolean:
   aspiradora_noche:
     name: Aspiradora - limpiar ambientes a la medianoche
     icon: mdi:weather-night
-  aspiradora_en_automatico:
-    name: Aspiradora - limpieza automática en curso
-    icon: mdi:robot-vacuum-alert
   # The midnight rooms. The script reads each one's NAME as the room's name in
   # the Mi Home app, so a room renamed there is renamed here (and in its
   # `aspirar_*` script).
@@ -353,9 +344,6 @@ automation:
         value_template: >-
           {{ state_attr('input_datetime.aspiradora_ultima_completa', 'timestamp') | float(0) < today_at().timestamp() }}
     action:
-      - action: input_boolean.turn_on
-        target:
-          entity_id: input_boolean.aspiradora_en_automatico
       # Whole-house in either mode, picked per run: the robot's own mode
       # (the dashboard's "Modo") isn't touched.
       - action: button.press
@@ -388,29 +376,7 @@ automation:
       - condition: state
         entity_id: vacuum.aspiradora
         state: docked
-      - action: input_boolean.turn_on
-        target:
-          entity_id: input_boolean.aspiradora_en_automatico
       - action: script.aspiradora_limpiar_ambientes
-    mode: single
-
-  # A template trigger rather than `to: docked`, so it also clears the mark
-  # when an automatic start never got the robot off its base.
-  - id: aspiradora_fin_automatico
-    alias: Aspiradora - Terminó la limpieza automática
-    description: >-
-      Cuando la aspiradora lleva 10 minutos en la base, la limpieza automática
-      terminó: lo que pase después ya no cuenta como automático.
-    trigger:
-      - platform: template
-        value_template: >-
-          {{ is_state('vacuum.aspiradora', 'docked')
-             and is_state('input_boolean.aspiradora_en_automatico', 'on') }}
-        for: "00:10:00"
-    action:
-      - action: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.aspiradora_en_automatico
     mode: single
 
   # Status 1 (Idle) only: a recharge mid-clean (3, BreakCharging) also reads
@@ -486,33 +452,6 @@ automation:
                 data:
                   timestamp: "{{ now().timestamp() }}"
     mode: queued
-
-  # Only the TV coming on mid-clean sends it home, never a clean started while
-  # it's on. `from: "off"` keeps an unavailable TV (HA or webOS restarting) out.
-  - id: aspiradora_tele
-    alias: Aspiradora - Volver a la base si prenden la tele del living
-    description: >-
-      Si prenden la tele del living mientras la aspiradora limpia algo que
-      arrancaron a mano, la manda a la base. Las limpiezas automáticas siguen.
-    trigger:
-      - platform: state
-        entity_id: media_player.tv_sala
-        from: "off"
-        to: "on"
-    condition:
-      - condition: state
-        entity_id: vacuum.aspiradora
-        state:
-          - cleaning
-          - paused
-      - condition: state
-        entity_id: input_boolean.aspiradora_en_automatico
-        state: "off"
-    action:
-      - action: button.press
-        target:
-          entity_id: button.aspiradora_stop_and_gocharge
-    mode: single
 
   # numeric_state fires on the crossing only, so each part goes on the list
   # once per wear-out, not on every reading under 10 %.
