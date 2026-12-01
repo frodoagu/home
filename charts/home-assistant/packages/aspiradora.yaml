@@ -132,9 +132,21 @@ script:
         selector:
           text:
     sequence:
+      # The room names are read from the robot on every run: the integration
+      # polls them only every ~16 min, so right after an HA restart or a rename
+      # in the app its attribute is empty or stale.
+      - action: xiaomi_miot.get_properties
+        continue_on_error: true
+        data:
+          entity_id: vacuum.aspiradora
+          mapping:
+            - siid: 2
+              piid: 16
+        response_variable: leido
       - variables:
           mapa: >-
-            {{ ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) }}
+            {%- set fresco = leido.get('vacuum.room_information') if leido is mapping else none %}
+            {{ ((fresco or state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) }}
           tildados: >-
             {{ states.input_boolean | selectattr('entity_id', 'match', 'input_boolean\.aspiradora_noche_')
                | selectattr('state', 'eq', 'on') | map(attribute='name') | list }}

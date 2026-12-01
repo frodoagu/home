@@ -404,8 +404,9 @@ views:
 
         {% set mapa = ((state_attr('vacuum.aspiradora', 'vacuum.room_information') or '{}') | from_json).rooms | default([]) | map(attribute='name') | reject('eq', '') | list -%}
         {%- set tildados = states.input_boolean | selectattr('entity_id', 'match', 'input_boolean\.aspiradora_noche_') | selectattr('state', 'eq', 'on') | map(attribute='name') | list -%}
-        {%- set validos = tildados | select('in', mapa) | list -%}
-        {%- set raros = tildados | reject('in', mapa) | list -%}
+        {#- Right after an HA restart the map's names take up to ~16 min to load. -#}
+        {%- set validos = tildados | select('in', mapa) | list if mapa else tildados -%}
+        {%- set raros = tildados | reject('in', mapa) | list if mapa else [] -%}
         {%- set horas = states('sensor.casa_ocupada_24_h') | float(0) -%}
         {%- if is_state('input_boolean.aspiradora_noche', 'off') -%}
         👉 Está apagado.
