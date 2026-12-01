@@ -49,6 +49,12 @@ views:
         {%- set dias = (now().date() - (t | as_local).date()).days %}
         ✅ **Última limpieza:** {{ 'hoy' if dias == 0 else ('ayer' if dias == 1 else 'el ' ~ (t | as_local).strftime('%d/%m')) }} a las {{ (t | as_local).strftime('%H:%M') }} · {{ m2(area) }} m² en {{ mins }} min
         {%- endif %}
+        {%- if is_state('timer.aspiradora_secado', 'active') %}
+        {%- set aires = states('input_text.aspiradora_aires_secando').split(',') | map('trim') | select('match', 'climate\.') | map('state_attr', 'friendly_name') | list %}
+        {%- set faltan = ((as_timestamp(state_attr('timer.aspiradora_secado', 'finishes_at')) - now().timestamp()) / 60) | round(0, 'ceil') | int %}
+
+        💨 **Secando con el aire:** {{ aires | join(', ') }} (faltan {{ faltan }} min)
+        {%- endif %}
         {%- if is_state('vacuum.aspiradora', 'error') %}
 
         ⚠️ **Está trabada** (código {{ state_attr('vacuum.aspiradora', 'vacuum.fault') }}). Fijate en la app qué le pasa.
@@ -334,6 +340,10 @@ views:
         {%- endif %}
 
         🏠 Si la frenan fuera de la base, a los 30 segundos vuelve sola a cargar.
+
+        💨 Si la arrancan a mano, trapea y termina de día, prende en seco 10 minutos el
+        aire de la cocina, la sala de estar o el dormitorio (los que limpió y estén
+        apagados). Las limpiezas automáticas no.
       grid_options:
         columns: 12
 

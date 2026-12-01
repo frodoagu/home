@@ -1202,6 +1202,20 @@ adds:
   Idle), whoever stopped it, it gets `vacuum.return_to_base`. Only status 1: a
   recharge mid-clean (3, BreakCharging) also maps to the vacuum's `idle` state,
   and sending it home then would end the clean. A pause is left alone.
+- **Drying with the AC after mopping.** When a clean started by hand that mopped
+  ends while the sun is up, `automation.aspiradora_secar` turns on in dry
+  (`script.aires_prender`) the AC of each cleaned room that has one and is off
+  (Cocina → `aire_cocina`, Sala de estar → `aire_living`, Dormitorio →
+  `aire_dormitorio`; a whole-house clean, all three), and `timer.aspiradora_secado`
+  (10 min, `restore: true`) turns off those still in dry. Automatic cleans never
+  do: the empty-house and midnight automations turn on
+  `input_boolean.aspiradora_en_automatico` as they start the robot. The robot
+  never reports which room it's in and drops the room list from MIoT 2.40 once
+  back on its base, so `automation.aspiradora_anotar_tarea` copies the rooms
+  into `input_text.aspiradora_ambientes_tarea` while it cleans and notes mopping
+  (2.96 = 2) in `input_boolean.aspiradora_trapeo`. "When it finishes the kitchen"
+  is therefore "when a clean that included the kitchen ends", which is the robot
+  charging again (status 2 or 9; a recharge mid-clean is 3, a mop wash 7/12/20).
 - **Spare parts.** A brush, the filter or the mop crossing below 10 % adds an
   item to `todo.lista_de_la_compra`.
 - **The kids' room stays off the map.** It's up a staircase with no railing;
