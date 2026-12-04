@@ -9,6 +9,11 @@
 # climate entities here and the TV IR media_players in tv.yaml.
 smartir:
 
+# Logged warnings and errors become `system_log_event`s, which is how
+# `aires_reenviar_si_fallo` learns that a Broadlink didn't take a frame.
+system_log:
+  fire_event: true
+
 climate:
   - platform: smartir
     name: "Aire Living"
@@ -230,13 +235,24 @@ script:
   # Re-blasts what HA believes each unit holds, `off` included. SmartIR builds
   # every frame from the entity's whole state (mode, fan, swing, setpoint), so a
   # `set_temperature` with the current mode and setpoint resends all of it. For a
-  # unit that missed an IR frame; it never changes what HA shows.
+  # unit that missed an IR frame; it never changes what HA shows. `aires` narrows
+  # it to some units (`aires_reenviar_si_fallo`); without it, all four, so the
+  # Google scene still works.
   aires_reenviar:
     alias: Aires - Re-enviar el estado actual
     icon: mdi:send
+    fields:
+      aires:
+        description: Los aires a re-enviar; sin nada, los cuatro.
+        selector:
+          entity:
+            domain: climate
+            multiple: true
     sequence:
       - repeat:
-          for_each: "{{ expand('group.aires') | map(attribute='entity_id') | list }}"
+          for_each: >-
+            {{ ([aires] if aires is string else aires) if aires is defined
+               else expand('group.aires') | map(attribute='entity_id') | list }}
           sequence:
             - choose:
                 - conditions:
@@ -258,7 +274,7 @@ script:
                       data:
                         hvac_mode: "{{ states(repeat.item) }}"
                         temperature: "{{ state_attr(repeat.item, 'temperature') }}"
-    mode: single
+    mode: queued
 
   aires_todos_apagar:
     alias: Aires - Apagar todos
@@ -1072,3 +1088,100 @@ automation:
             {% endif %}
           extras: *aires_push
     mode: restart
+
+  # A Broadlink that doesn't answer (its Wi-Fi drops; the kitchen one, at .32,
+  # does it most) loses the frame while SmartIR has already set the new state,
+  # so HA shows "off" and the unit is still on. Two ways it shows in the log: a
+  # send that times out ("Network timeout: No response received within 5s",
+  # an ERROR naming the remote) and a call to a remote that's unavailable
+  # ("Referenced entities remote.x are missing", a WARNING). Either way this
+  # re-sends what HA believes that unit holds, which is safe: every frame
+  # carries the whole state. Only when the unit took a command in the last
+  # 30 s: the living-room and bedroom blasters also drive the TVs, whose
+  # failures aren't the AC's. It waits up to 30 min for the blaster to come
+  # back, then resends, five times at most, until a resend draws no new log
+  # line naming its remote within 10 s.
+  #
+  # `max_exceeded: silent` is load-bearing: a `single` automation triggered
+  # while running logs a WARNING, which is itself a system_log_event.
+  - id: aires_reenviar_si_fallo
+    alias: Aires - Reenviar si el Broadlink no respondió
+    description: >-
+      Si a un Broadlink no le llegó una orden para el aire (no respondió por la
+      red), espera a que vuelva, se la reenvía y avisa.
+    trigger:
+      - platform: event
+        event_type: system_log_event
+    variables:
+      por_remoto:
+        remote.control_living: climate.aire_living
+        remote.control_dormitorio: climate.aire_dormitorio
+        remote.broadlink_cocina: climate.aire_cocina
+        remote.broadlink_chicos: climate.aire_chicos
+      texto: "{{ trigger.event.data.message | default([]) | join(' ') }}"
+      remoto: "{{ por_remoto.keys() | select('in', texto) | first | default('') }}"
+      aire: "{{ por_remoto.get(remoto, '') }}"
+    condition:
+      - condition: template
+        value_template: >-
+          {{ aire != ''
+             and ('remote.send_command' in texto or 'are missing or not currently available' in texto)
+             and (now() - states[aire].last_updated).total_seconds() < 30 }}
+    action:
+      - variables:
+          orden: >-
+            {% set modos = {'heat': 'calor', 'cool': 'frío', 'dry': 'seco',
+                            'fan_only': 'ventilador', 'heat_cool': 'auto'} %}
+            {{ 'apagar' if is_state(aire, 'off')
+               else modos.get(states(aire), states(aire)) ~ ' ' ~ state_attr(aire, 'temperature') ~ ' °C' }}
+          # Set here so the loop below updates them rather than its own copies.
+          volvio: false
+          fallo: true
+          intentos: 0
+      - repeat:
+          sequence:
+            - variables:
+                intentos: "{{ repeat.index }}"
+            - wait_template: "{{ has_value(remoto) }}"
+              timeout: "00:30:00"
+            - variables:
+                volvio: "{{ wait.completed }}"
+            - if:
+                - condition: template
+                  value_template: "{{ volvio }}"
+              then:
+                - delay: "00:00:15"
+                - action: script.aires_reenviar
+                  data:
+                    aires: "{{ [aire] }}"
+                - wait_for_trigger:
+                    - platform: event
+                      event_type: system_log_event
+                  timeout: "00:00:10"
+                - variables:
+                    fallo: >-
+                      {{ wait.trigger is not none
+                         and remoto in (wait.trigger.event.data.message | default([]) | join(' ')) }}
+          until: "{{ not volvio or not fallo or intentos >= 5 }}"
+      - action: script.avisar_celu
+        data:
+          titulo: Aires
+          mensaje: >-
+            {%- set cual = {'climate.aire_living': 'del living', 'climate.aire_dormitorio': 'del dormitorio',
+                            'climate.aire_cocina': 'de la cocina', 'climate.aire_chicos': 'de los chicos'}[aire] %}
+            {%- if not volvio %}
+            El Broadlink del aire {{ cual }} lleva 30 minutos desconectado y la orden "{{ orden }}"
+            no le llegó. Revisalo (Wi-Fi o enchufe).
+            {%- elif fallo %}
+            No pude hacerle llegar "{{ orden }}" al aire {{ cual }}: el Broadlink no respondió en
+            {{ intentos }} intentos. Revisalo (Wi-Fi o enchufe).
+            {%- else %}
+            El Broadlink del aire {{ cual }} no respondió y la orden "{{ orden }}" no le había
+            llegado: se la reenvié.
+            {%- endif %}
+          extras:
+            channel: Aires
+            notification_icon: mdi:air-conditioner
+            tag: aires_reenvio
+    mode: single
+    max_exceeded: silent

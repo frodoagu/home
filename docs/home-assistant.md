@@ -499,7 +499,26 @@ except the scheduled shutdown below, which turns all four off.
   included, and changes nothing HA shows. It exists for a unit that missed an IR
   frame. SmartIR builds every frame from the entity's whole state (mode, fan,
   swing, setpoint), so a `set_temperature` with the current mode and setpoint
-  resends all of it.
+  resends all of it. Its optional `aires` field narrows it to some units.
+
+**A Broadlink that doesn't answer loses the frame silently.** SmartIR sets the
+climate's new state before the blaster has taken the frame, so when
+`remote.send_command` times out ("Network timeout: No response received within
+5s", an ERROR) or the remote is unavailable ("Referenced entities remote.x are
+missing or not currently available", a WARNING), HA shows the unit off while
+it's still on. The kitchen blaster (`192.168.0.32`) does it most: it dropped off
+the network on its own on 2026-12-01 (15:11-15:24) and its polls fail every few
+days, which is what left the kitchen AC on after an "Apagar todos". With
+`system_log: fire_event: true` (climate.yaml) every logged line is a
+`system_log_event`, and `aires_reenviar_si_fallo` reads it: when the line names
+one of the four remotes and that unit took a command in the last 30 s (the
+living-room and bedroom blasters also drive the TVs), it waits up to 30 min for
+the blaster, runs `aires_reenviar` for that unit, and repeats, five times at
+most, until a resend draws no new line naming the remote within 10 s. It pushes
+the outcome either way. `max_exceeded: silent` is load-bearing: a `single`
+automation triggered while running logs a WARNING, which would be another
+`system_log_event`.
+
 - `aires_modo_dormir` — bedrooms at the seasonal setpoint (cool 22 °C in Fede's) on the slowest fan each
   unit declares (`level1` on the 5140, `low` on the 3340), the rest off (the
   kids' unit too while they're out). The fan frame is sent a second after
@@ -1219,6 +1238,10 @@ adds:
   room list showed up 8 min in. "When it finishes the kitchen"
   is therefore "when a clean that included the kitchen ends", which is the robot
   charging again (status 2 or 9; a recharge mid-clean is 3, a mop wash 7/12/20).
+- **Every AC the vacuum switches is announced.** The drying run pushes which rooms
+  it mopped and which units it put in dry, and the timer's end pushes which it
+  turned off and which it left because somebody changed their mode, through
+  `script.avisar_celu` on the same `Aires` channel and tag as the AC automations.
 - **Spare parts.** A brush, the filter or the mop crossing below 10 % adds an
   item to `todo.lista_de_la_compra`.
 - **The kids' room stays off the map.** It's up a staircase with no railing;

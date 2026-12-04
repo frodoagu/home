@@ -559,6 +559,17 @@ automation:
       - action: timer.start
         target:
           entity_id: timer.aspiradora_secado
+      - action: script.avisar_celu
+        data:
+          titulo: Aires
+          mensaje: >-
+            La aspiradora terminó de trapear ({{ ambientes | lower }}): prendí
+            {{ aires | map('state_attr', 'friendly_name') | map('replace', 'Aire ', '') | map('lower') | join(', ') }}
+            en seco 10 minutos para secar el piso.
+          extras: &aires_push
+            channel: Aires
+            notification_icon: mdi:air-conditioner
+            tag: aires
     mode: single
 
   # Only the units it turned on, and only if still in dry: one somebody switched
@@ -575,19 +586,35 @@ automation:
           entity_id: timer.aspiradora_secado
     action:
       - variables:
-          aires: >-
+          secando: >-
             {{ states('input_text.aspiradora_aires_secando').split(',') | map('trim')
-               | select('match', 'climate\.') | select('is_state', 'dry') | list }}
+               | select('match', 'climate\.') | list }}
+          aires: "{{ secando | select('is_state', 'dry') | list }}"
+          dejados: "{{ secando | reject('is_state', 'dry') | list }}"
       - action: input_text.set_value
         target:
           entity_id: input_text.aspiradora_aires_secando
         data:
           value: ""
       - condition: template
-        value_template: "{{ aires | count > 0 }}"
-      - action: climate.turn_off
-        target:
-          entity_id: "{{ aires }}"
+        value_template: "{{ secando | count > 0 }}"
+      - if:
+          - condition: template
+            value_template: "{{ aires | count > 0 }}"
+        then:
+          - action: climate.turn_off
+            target:
+              entity_id: "{{ aires }}"
+      - action: script.avisar_celu
+        data:
+          titulo: Aires
+          mensaje: >-
+            {%- macro nombres(l) %}{{ l | map('state_attr', 'friendly_name') | map('replace', 'Aire ', '') | map('lower') | join(', ') }}{% endmacro %}
+            Terminó el secado de la aspiradora:
+            {%- if aires %} apagué {{ nombres(aires) }}{% endif %}
+            {%- if aires and dejados %};{% endif %}
+            {%- if dejados %} {{ nombres(dejados) }} lo dejé como estaba porque le cambiaron el modo{% endif %}.
+          extras: *aires_push
     mode: single
 
   # Status 1 (Idle) only: a recharge mid-clean (3, BreakCharging) also reads

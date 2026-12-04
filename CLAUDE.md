@@ -494,6 +494,14 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   in-place HA restart skips init containers). A code that "doesn't answer one
   setpoint" is a bad capture: decode the table before blaming the unit.
   See docs/home-assistant.md.
+- **home-assistant — a Broadlink that doesn't answer loses the AC frame silently.**
+  SmartIR sets the climate's state before the blaster takes the frame, so a
+  `remote.send_command` timeout (or an unavailable remote) leaves HA showing
+  `off` while the unit runs. The kitchen blaster (`.32`) drops off the network
+  most. `aires_reenviar_si_fallo` (climate.yaml) catches it through
+  `system_log: fire_event: true` and re-sends that unit's state; keep its
+  `max_exceeded: silent`, or its own "already running" WARNING retriggers it.
+  See docs/home-assistant.md.
 - **HA `http:` is UI-only now** — same story as Telegram below. Since 2026.8 the
   `http` integration is a config flow: HA imports an existing `http:` block into
   `/config/.storage/http` (`yaml_migration_done: true`) and then raises a
