@@ -315,18 +315,30 @@ template:
         state: "{{ (state_attr('vacuum.aspiradora', 'vacuum.last_clean_time') | int(0)) | as_datetime }}"
         availability: "{{ state_attr('vacuum.aspiradora', 'vacuum.last_clean_time') | int(0) > 0 }}"
 
-      # Lifetime totals from the robot's clean record (MIoT 10.3), for
-      # Grafana's per-day and per-range figures. The record keeps area in
-      # thousandths of a m² (a clean whose 2.6 cleaning-area reads 3566 is
-      # 35670 here, i.e. 35.67 m²) and time in minutes.
+  # Lifetime totals, for Grafana's per-day and per-range figures, added up here
+  # one finished clean at a time: the robot writes a record per clean, which
+  # moves its last-clean time (2.17), and its 2.6 cleaning-area (in hundredths
+  # of a m²) and 2.7 cleaning-time (s) then hold that clean's figures until the
+  # next one starts. Its own lifetime record (10.3) can't be read: once it grew
+  # past a few cleans the robot stopped answering for it over miIO. Trigger-
+  # based, so the totals are restored across restarts, and `not_from` keeps an
+  # HA start (unknown -> the time) from counting as a clean.
+  - trigger:
+      - platform: state
+        entity_id: sensor.aspiradora_ultima_limpieza
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
+    sensor:
       - name: Aspiradora limpiezas
         unique_id: aspiradora_limpiezas
         default_entity_id: sensor.aspiradora_limpiezas
         icon: mdi:counter
         state_class: total_increasing
-        state: "{{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_count }}"
-        availability: &registro >-
-          {{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') or '') is search('"total_count"') }}
+        state: "{{ this.state | int(0) + 1 }}"
       - name: Aspiradora superficie limpiada
         unique_id: aspiradora_superficie_limpiada
         default_entity_id: sensor.aspiradora_superficie_limpiada
@@ -334,8 +346,7 @@ template:
         device_class: area
         unit_of_measurement: m²
         state_class: total_increasing
-        state: "{{ ((state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_area / 1000) | round(1) }}"
-        availability: *registro
+        state: "{{ (this.state | float(0) + states('sensor.aspiradora_cleaning_area') | float(0) / 100) | round(1) }}"
       - name: Aspiradora tiempo limpiando
         unique_id: aspiradora_tiempo_limpiando
         default_entity_id: sensor.aspiradora_tiempo_limpiando
@@ -343,8 +354,7 @@ template:
         device_class: duration
         unit_of_measurement: min
         state_class: total_increasing
-        state: "{{ (state_attr('vacuum.aspiradora', 'vacuum_map.clean_record') | from_json).total_time }}"
-        availability: *registro
+        state: "{{ this.state | int(0) + (states('sensor.aspiradora_cleaning_time') | float(0) / 60) | round | int }}"
 
 automation:
   - id: aspiradora_casa_vacia
@@ -752,6 +762,13 @@ automation:
 # writes. The status is left alone: the integration reads it to set the vacuum
 # entity's state.
 xiaomi_miot:
+  # The integration polls 10.3 (the robot's lifetime clean record) with the
+  # room list every ~16 min; the robot no longer answers for it, and the whole
+  # batch failed with it ("No response from the device"), room list included.
+  # Merged over the integration's own `xiaomi.vacuum.*` settings.
+  device_customizes:
+    xiaomi.vacuum.ov71gl:
+      exclude_miot_properties: clean_record
   translations:
     vacuum.sweep_mop_type:
       sweep: Aspirar
