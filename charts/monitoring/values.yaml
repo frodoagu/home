@@ -96,6 +96,9 @@ piholeExporter:
     port: 8080
     # Value of the `hostname` label on every series (the dashboard's $node).
     label: pihole
+  # Clients exported in pihole_top_sources(_blocked). Above the LAN's client
+  # count (about 20) so the dashboard's client table lists all of them.
+  topClientsCount: 50
   # Pi-hole API password, only needed if charts/pihole ever stops running with
   # admin.disablePassword. Name a Secret in THIS namespace (created out-of-band);
   # empty = no password, which FTL answers with a session-less `valid: true`.

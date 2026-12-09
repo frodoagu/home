@@ -219,8 +219,19 @@ ssh <user>@<pi-ip>
 # Update the OS
 sudo apt update && sudo apt full-upgrade -y
 
-# Enable cgroup memory (required by k3s) – append to the kernel cmdline
-sudo sed -i '1 s/$/ cgroup_memory=1 cgroup_enable=memory/' /boot/firmware/cmdline.txt
+# Kernel cmdline: cgroup memory (required by k3s) and PSI, off by default in
+# Raspberry Pi OS (pressure metrics, docs/monitoring.md#io-pressure-psi).
+# Safe to re-run: each flag is appended only once.
+for opt in cgroup_memory=1 cgroup_enable=memory psi=1; do
+  grep -qw "$opt" /boot/firmware/cmdline.txt ||
+    sudo sed -i "1 s/\$/ $opt/" /boot/firmware/cmdline.txt
+done
+
+# Power cuts: the Pi 5 boots as soon as power returns while the bootloader
+# keeps WAIT_FOR_POWER_BUTTON=0 (the default); fsck.repair=yes in the stock
+# cmdline repairs the root filesystem unattended, and raspberrypi-sys-mods arms
+# the hardware watchdog (RuntimeWatchdogSec=1m), so a hang reboots too.
+sudo rpi-eeprom-config | grep -E 'WAIT_FOR_POWER_BUTTON|POWER_OFF_ON_HALT|BOOT_ORDER'
 
 # Load WireGuard at boot for the VPN (charts/wg-easy, docs/vpn.md)
 echo wireguard | sudo tee /etc/modules-load.d/wireguard.conf

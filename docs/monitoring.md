@@ -60,12 +60,12 @@ keep Grafana focused on these:
 
 | Dashboard | uid | What |
 |---|---|---|
-| Raspberry Pi — Health | `rpi-health` | temp, fan RPM/PWM/cooler level, throttle/under-voltage timeline, per-core CPU + load, RAM/swap, disk usage + SD I/O, network, uptime |
+| Raspberry Pi — Health | `rpi-health` | temp, fan RPM/PWM/cooler level, throttle/under-voltage timeline, per-core CPU + load, RAM/swap, disk usage + SD I/O, CPU/memory/I/O pressure (PSI, node and per pod), network, uptime |
 | Kubernetes — Cluster | `k8s-cluster` | pod phases, restarts, CrashLoops, CPU/RAM by namespace, PVC usage, deployment health |
 | Workloads — Per-service | `workloads` | per-namespace drilldown: CPU/RAM/network/restarts per pod (+ pod table) |
 | Traefik — Ingress | `traefik-ingress` | request rate, status codes, p50/p95/p99 latency, 5xx, open connections |
 | Blackbox — Uptime & SLA | `blackbox-sla` | per-endpoint status, uptime %, up/down history, latency, TLS days-to-expiry |
-| Pi-hole — DNS | `pihole` | blocking status, queries/blocked/% (24h), cached vs forwarded, query and reply types, top domains/ads, upstreams, active clients. Community dashboard [10176](https://grafana.com/grafana/dashboards/10176-pi-hole-exporter/), adapted (see *Pi-hole metrics*) |
+| Pi-hole — DNS | `pihole` | blocking status, queries/blocked/% (24h), cached vs forwarded, permitted vs blocked per 10 min, query and reply types, top domains/ads, upstreams, active clients, queries and blocked % per client. Community dashboard [10176](https://grafana.com/grafana/dashboards/10176-pi-hole-exporter/), adapted (see *Pi-hole metrics*) |
 | Home Assistant — Estadísticas | `home-assistant` | in Spanish: runs per automation (and per group, per hour, last run), gas left, use per 24h/7d, burn rate and days left, cylinder level % vs temperature, AC hours per unit and per mode, AC mode timeline, hours on per computer, room/outside temperatures vs setpoints, light hours and on/off timeline, presence timeline, PC and washer-dryer, robot vacuum (cleans, m² and time per range, m² per day, battery, consumables), HA uptime/restarts/memory, unavailable and chattiest entities (see *Home Assistant metrics*) |
 | WireGuard — VPN | `wireguard` | connected / configured / enabled clients, traffic through home per direction (24h), server up, client table (owner, tunnel IP, last handshake, 24h traffic, endpoint), throughput per client, connected timeline, traffic per day, all keyed by tunnel IP so renames don't split a device (see [vpn.md#metrics](vpn.md#metrics)) |
 | psy-sampler — Cloud save | `psy-sync` | accounts (total, vs cap, new/active per window), anonymous browsers, usage (seconds played, per player, per user; exports, shares and autopilot starts), visitor countries (map, top list, over time; from VictoriaLogs), disk per account and size distribution, SQLite vs PVC, API traffic by route/status (see *psy-sampler cloud save*) |
@@ -129,7 +129,8 @@ at `https://grafana.agu.com.ar/playlists/play/<uid>`.
 
 Rules in [templates/vmrules.yaml](../charts/monitoring/templates/vmrules.yaml)
 (plus the chart's `defaultRules`) cover: RPi temperature (70 °C warn / 80 °C
-crit), under-voltage/throttling, disk/memory pressure, node-exporter down, pod
+crit), under-voltage/throttling, disk/memory pressure, SD-card I/O stalls
+([I/O pressure](#io-pressure-psi)), node-exporter down, pod
 issues, blackbox probe down, TLS cert expiry (<14d / <3d), stale off-Pi
 backups (`BackupStale`, [backups.md](backups.md#alerts)) and Cloudflare usage
 and charges ([Cloudflare usage](#cloudflare-usage)). They fire through
@@ -179,6 +180,28 @@ every dip, and the exporter publishes the time of the last
 `Undervoltage detected!` line as `node_rpi_under_voltage_last_seconds`. The alert
 is active until 3 h pass without a dip: an isolated one sends one message and
 then a resolved one, and repeated dips keep it active, repeating every 4 h.
+
+### I/O pressure (PSI)
+
+The Pi's failure mode is the SD card, not CPU or memory: when it sits at 100 %
+busy the API server stalls, probes time out and controllers lose their leader
+lease. Disk utilisation can't tell a busy card from a stalled node, so the
+*Pressure (PSI)* row of the Raspberry Pi dashboard and `NodeIOPressureHigh`
+read the kernel's pressure stall information instead:
+
+- **some** (`node_pressure_io_waiting_seconds_total`): share of time at least
+  one task waited on I/O.
+- **full** (`node_pressure_io_stalled_seconds_total`): share of time every
+  non-idle task waited at once. `NodeIOPressureHigh` fires when it stays over
+  40 % for 10 min. The threshold is a first guess, so tune it once there is
+  history to look at.
+- Per pod, `container_pressure_io_waiting_seconds_total` from the kubelet's
+  cAdvisor (GA since Kubernetes 1.36) shows who is waiting.
+
+Raspberry Pi OS builds the kernel with `CONFIG_PSI_DEFAULT_DISABLED`, so
+`/proc/pressure` exists only with `psi=1` on the kernel cmdline (README step 2)
+and a reboot. Without it the series don't exist: the panels show "No data" and
+the alert never fires.
 
 ## Cloudflare usage
 
@@ -270,7 +293,13 @@ dashboard on "No data".
   `DS_PROM` datasource variable, uid `pihole`, `home` tag, `1m` refresh and a 24h
   default range. It also fixes upstream bugs: four queries ignored the
   `$node` variable, and the *DNS Query types* and *Forward destinations* panels
-  showed query counts with a `percent` unit.
+  showed query counts with a `percent` unit. Two panels are ours:
+  *Permitted vs blocked (per 10 min)*, the admin's graph rebuilt from
+  `pihole_queries_last_10min`/`pihole_ads_last_10min` (exporter 1.4+), and
+  *Clients (24h)*, which joins `pihole_top_sources` and
+  `pihole_top_sources_blocked` per client IP. The exporter only exports the
+  top `TOP_CLIENTS_COUNT` clients (10 by default), so
+  `piholeExporter.topClientsCount` sits above the LAN's client count.
 
 Limitations (in the exporter, not fixable here):
 
@@ -278,8 +307,6 @@ Limitations (in the exporter, not fixable here):
   warning and keeps serving the **last** values with a 200 (reproduced against a
   mock). `up` stays 1 and `pihole_status` stays 1, so don't build a "Pi-hole down"
   alert on these series.
-- **`top_*` series go stale.** These gauges are never reset, so a domain or client
-  that drops out of the top 10 keeps its last count until the exporter restarts.
 - **"today" means the last 24h.** `*_today` comes from FTL's in-memory window
   (`/api/stats/summary`), not from the calendar day.
 

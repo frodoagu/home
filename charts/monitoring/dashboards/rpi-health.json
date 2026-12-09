@@ -145,11 +145,46 @@
       ]
     },
 
-    { "type": "row", "title": "Network & System", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 }, "collapsed": false },
+    { "type": "row", "title": "Pressure (PSI)", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 }, "collapsed": false },
+    {
+      "title": "I/O pressure", "type": "timeseries",
+      "description": "Share of time tasks waited on I/O (/proc/pressure/io). some: at least one task was stalled. full: every non-idle task was stalled at once, so the SD card held up the whole node. Needs psi=1 on the kernel cmdline.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROM}" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 31 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [
+        { "expr": "rate(node_pressure_io_waiting_seconds_total[5m])", "legendFormat": "some", "refId": "A" },
+        { "expr": "rate(node_pressure_io_stalled_seconds_total[5m])", "legendFormat": "full", "refId": "B" }
+      ]
+    },
+    {
+      "title": "CPU & memory pressure", "type": "timeseries",
+      "description": "Share of time tasks waited for a CPU or for memory (/proc/pressure). Memory pressure on the Pi mostly means reclaim and zram swap.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROM}" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 31 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "custom": { "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [
+        { "expr": "rate(node_pressure_cpu_waiting_seconds_total[5m])", "legendFormat": "cpu some", "refId": "A" },
+        { "expr": "rate(node_pressure_memory_waiting_seconds_total[5m])", "legendFormat": "memory some", "refId": "B" },
+        { "expr": "rate(node_pressure_memory_stalled_seconds_total[5m])", "legendFormat": "memory full", "refId": "C" }
+      ]
+    },
+    {
+      "title": "I/O pressure by pod (top 5)", "type": "timeseries",
+      "description": "I/O 'some' pressure of each pod's cgroup, from the kubelet's cAdvisor: which pods wait on the SD card.",
+      "datasource": { "type": "prometheus", "uid": "${DS_PROM}" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 31 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "custom": { "fillOpacity": 0 } }, "overrides": [] },
+      "targets": [
+        { "expr": "topk(5, max by (namespace, pod) (rate(container_pressure_io_waiting_seconds_total{pod!=\"\"}[5m])))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A" }
+      ]
+    },
+
+    { "type": "row", "title": "Network & System", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 38 }, "collapsed": false },
     {
       "title": "Network Throughput", "type": "timeseries",
       "datasource": { "type": "prometheus", "uid": "${DS_PROM}" },
-      "gridPos": { "h": 7, "w": 10, "x": 0, "y": 31 },
+      "gridPos": { "h": 7, "w": 10, "x": 0, "y": 39 },
       "fieldConfig": { "defaults": { "unit": "Bps", "custom": { "fillOpacity": 10 } }, "overrides": [] },
       "targets": [
         { "expr": "rate(node_network_receive_bytes_total{device=~\"eth0|wlan0\"}[2m])", "legendFormat": "{{device}} rx", "refId": "A" },
@@ -159,7 +194,7 @@
     {
       "title": "Under-voltage alarm (hwmon)", "type": "state-timeline",
       "datasource": { "type": "prometheus", "uid": "${DS_PROM}" },
-      "gridPos": { "h": 7, "w": 8, "x": 10, "y": 31 },
+      "gridPos": { "h": 7, "w": 8, "x": 10, "y": 39 },
       "fieldConfig": { "defaults": { "custom": { "fillOpacity": 80, "lineWidth": 0 }, "mappings": [ { "type": "value", "options": { "0": { "text": "ok", "color": "green" }, "1": { "text": "low voltage", "color": "red" } } } ], "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] } }, "overrides": [] },
       "options": { "mergeValues": true, "showValue": "never", "rowHeight": 0.9 },
       "targets": [ { "expr": "node_hwmon_in_lcrit_alarm_volts{sensor=\"in0\"}", "legendFormat": "PSU", "refId": "A" } ]
@@ -167,7 +202,7 @@
     {
       "title": "Uptime", "type": "stat",
       "datasource": { "type": "prometheus", "uid": "${DS_PROM}" },
-      "gridPos": { "h": 7, "w": 6, "x": 18, "y": 31 },
+      "gridPos": { "h": 7, "w": 6, "x": 18, "y": 39 },
       "fieldConfig": { "defaults": { "unit": "s", "color": { "mode": "fixed", "fixedColor": "blue" } }, "overrides": [] },
       "options": { "colorMode": "value", "graphMode": "area", "textMode": "value" },
       "targets": [ { "expr": "time() - node_boot_time_seconds", "legendFormat": "uptime", "refId": "A" } ]

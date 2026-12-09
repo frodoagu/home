@@ -44,9 +44,8 @@ spec:
         app.kubernetes.io/component: {{ $component }}
     spec:
       automountServiceAccountToken: false
-      # FROM-scratch image with no USER (runs as root by default); the static
-      # binary at /root/pihole-exporter is 0755 under a 0755 /root, so UID
-      # 65534 can still exec it. Nothing is written to disk.
+      # The image's static binary (/app/pihole-exporter) is world-executable,
+      # so any non-root UID runs it. Nothing is written to disk.
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -65,6 +64,8 @@ spec:
               value: {{ .Values.piholeExporter.pihole.port | quote }}
             - name: PORT
               value: "9617"
+            - name: TOP_CLIENTS_COUNT
+              value: {{ .Values.piholeExporter.topClientsCount | quote }}
             {{- with .Values.piholeExporter.passwordSecret.name }}
             - name: PIHOLE_PASSWORD
               valueFrom:

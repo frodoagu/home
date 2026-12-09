@@ -84,6 +84,18 @@ spec:
           annotations:
             summary: {{ `High memory usage ({{ $value | printf "%.0f" }}%)` | quote }}
             description: {{ `{{ $labels.instance }} memory usage above 90% for 15m.` | quote }}
+        # PSI "full": every non-idle task waiting on I/O at once. Sustained, it
+        # is the SD card holding up the node (API server stalls, lost leader
+        # leases). Needs psi=1 on the kernel cmdline; with it off the series
+        # doesn't exist and this never fires.
+        - alert: NodeIOPressureHigh
+          expr: rate(node_pressure_io_stalled_seconds_total[5m]) > 0.4
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: {{ `SD card stalling the node ({{ $value | humanizePercentage }} of the time fully stalled on I/O)` | quote }}
+            description: {{ `{{ $labels.instance }} spent over 40% of the last 10m with every task waiting on I/O. See the Pressure (PSI) row of the Raspberry Pi dashboard for the pods behind it.` | quote }}
         - alert: NodeExporterDown
           expr: up{job=~".*node-exporter.*"} == 0
           for: 5m
