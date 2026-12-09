@@ -23,8 +23,8 @@ spec:
       tag: {{ .Values.image.tag | quote }}
     # Redirect ALL HTTP (:80/web) traffic to HTTPS (:443/websecure) at the
     # entrypoint level, so every route is HTTPS-only regardless of its Ingress.
-    # NOTE: these are the correct keys for the Traefik chart shipped with this
-    # k3s (chart 39.x / Traefik v3.6): the redirect lives under
+    # NOTE: these are the correct keys for the Traefik charts k3s bundles
+    # (39 to 42): the redirect lives under
     # `ports.web.http.redirections.entryPoint` (the older `ports.web.redirectTo`
     # key is silently ignored), and ACME resolvers use `certificatesResolvers`
     # (not `certResolvers`). ACME HTTP-01 challenges are still served on :80 —
@@ -61,20 +61,22 @@ spec:
           storage: {{ .Values.acme.storage }}
           dnsChallenge:
             provider: {{ .Values.acme.dnsChallenge.provider }}
-    # Access logs (request/response details) to stdout for debugging. This is
-    # the Traefik *chart* key (logs.access); the bare top-level `accessLog`
-    # static-config key is not a chart value and is silently ignored. With no
-    # filePath set, Traefik writes access logs to stdout (kubectl logs).
+    # Access logs (request/response details) to stdout, which Vector ships and
+    # GeoIP-tags. Chart 40 (k3s 1.35/1.36) reads `logs.access`; chart 42
+    # (k3s 1.37) moved it to a top-level `accessLog`. k3s's charts don't
+    # validate their schema, so each ignores the other key, and both stay set
+    # until no supported k3s bundles a chart older than 42.
     # klipper SNATs every client to 10.42.0.1, so the real IP is only in
     # Cloudflare's header (trustworthy while origin-firewall drops non-CF hits).
     logs:
-      access:
+      access: &accessLog
         enabled: true
         format: json
         fields:
           headers:
             names:
               Cf-Connecting-IP: keep
+    accessLog: *accessLog
     # Cloudflare API token for the lego DNS-01 provider. Sourced from a Secret
     # in the Traefik namespace (see values.yaml) so it never lives in git.
     env:

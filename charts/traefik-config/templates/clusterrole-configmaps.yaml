@@ -1,0 +1,26 @@
+# Traefik v3.8's CRD provider reads ConfigMaps (plugin configs can reference
+# them) and its RBAC reference grants get/list/watch on them, but the charts
+# k3s bundles from 1.35.6 on (40.x, 42.x) were built for Traefik 3.7 and drop
+# configmaps from Traefik's ClusterRole. This adds them back while
+# values.image runs a newer Traefik than the bundled chart.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: traefik-config-configmaps
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: traefik-config-configmaps
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: traefik-config-configmaps
+subjects:
+  - kind: ServiceAccount
+    name: traefik
+    namespace: {{ .Values.traefikNamespace }}
