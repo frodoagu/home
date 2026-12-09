@@ -77,6 +77,14 @@ The `switch.…_luces_afuera` entity on each device is the Shelly integration's
 switch for the `luces-afuera` script (running or stopped), not a light. Turning
 it off only lasts until the next reconcile, which starts the script again.
 
+Since HA 2026.12 each relay also has *Tiempo total de funcionamiento* (hours
+on), *Ciclos de conmutación* (relay wear) and *Origen del último comando*
+(button, script, HTTP, app...), which tells the gang script's toggles apart
+from the app's. The integration creates them disabled; they were enabled by
+hand in the entity registry (`sensor.afuera_luz_{principal,escalera}_*`).
+*Bloqueo de entrada* stays disabled: input settings belong to shelly-config, and
+a locked input would leave the wall switch dead.
+
 A single **Luces** group with two tiles used to come from a template helper
 attached to one device that mirrored the other relay, with the real relay hidden
 (why a package entity can't do that:
