@@ -1,0 +1,18 @@
+# Unblocks the gateway-api-crd chart k3s 1.37.3 bundles. Its HelmChart sets
+# takeOwnership (which forces client-side apply) and forceConflicts, and
+# klipper-helm's check that should drop --force-conflicts in that case never
+# matches, so Helm 4.3 refuses every upgrade and the helm-install job retries
+# every few seconds, writing a failed release Secret each time
+# (k3s-io/k3s#15101, k3s-io/helm-controller#367).
+#
+# failurePolicy must stay `retry`: a HelmChartConfig defaults it to
+# `reinstall`, and reinstalling this chart deletes the Gateway API CRDs.
+# Remove this file once k3s ships klipper-helm#151.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: gateway-api-crd
+  namespace: {{ .Values.traefikNamespace }}
+spec:
+  forceConflicts: false
+  failurePolicy: retry
