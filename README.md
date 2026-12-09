@@ -257,6 +257,9 @@ sudo k3s kubectl get nodes
 sudo k3s kubectl -n kube-system get deploy traefik
 ```
 
+Upgrading an existing install (one minor at a time, with a datastore backup and
+a check of the Traefik chart k3s bundles) is in [docs/k3s.md](docs/k3s.md).
+
 ### 4 – Install kubectl & Helm and grab the kubeconfig
 
 ```bash
@@ -526,6 +529,7 @@ Per-topic guides live in [docs/](docs/):
 - [docs/monitoring.md](docs/monitoring.md) — VictoriaMetrics + Grafana stack: dashboards, Telegram alerts, blackbox probing, Traefik + Pi-hole metrics, operating notes
 - [docs/secrets.md](docs/secrets.md) — every secret as a committed `SealedSecret`: the controller-key bootstrap, minting/rotation/adoption, and the off-repo key backup
 - [docs/tls.md](docs/tls.md) — Let's Encrypt via the DNS-01 Cloudflare challenge
+- [docs/k3s.md](docs/k3s.md) — upgrading k3s: what to check first (the bundled Traefik chart above all), datastore backup, verification, known issues and upgrade history
 - [docs/home-assistant.md](docs/home-assistant.md) — config bootstrap, versioned device config (HA packages: split-AC climate via SmartIR/Broadlink, unified webOS+IR TVs + WoL), device discovery (host networking), Bluetooth
 - [docs/google-assistant.md](docs/google-assistant.md) — Google Home / `google_assistant` integration runbook
 - [docs/lavarropas-candy.md](docs/lavarropas-candy.md) — Candy simply-Fi washer-dryer over its **local** HTTP API (no cloud, no vendor app): finding it via the UDP heartbeat, recovering the XOR key from the device's own traffic, and the `RemTime` unit bug

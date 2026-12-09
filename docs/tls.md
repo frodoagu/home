@@ -85,7 +85,9 @@ kubectl -n kube-system patch deploy traefik --type=json -p '[{"op":"add","path":
 ```
 
 Later upgrades leave them alone, because manifest, release and cluster now
-agree. Two things re-trigger the bug:
+agree. That held through k3s swapping the bundled chart 39 → 40 → 42
+(2026-12-09, [k3s.md](k3s.md)), since each renders the same ports. Two things
+re-trigger the bug:
 
 - **Don't turn http3 off, and don't switch to the chart's `service.single: false`.**
   Removing the UDP port also patches away the TCP port that shares its number

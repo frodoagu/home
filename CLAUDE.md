@@ -18,7 +18,8 @@ charts/              Helm charts, one dir per service. Each app/<name>.yaml -> c
                      the local `admin` account is disabled (`admin.enabled: "false"`) so sign-in is Google-only.
   traefik-config/    Configures the k3s-BUNDLED Traefik via HelmChartConfig (does NOT install it). Targets kube-system.
                      Also ships the dashboard IngressRoute + auth middlewares (google-auth ForwardAuth,
-                     dashboard-auth basic-auth fallback) and the www→apex redirect.
+                     dashboard-auth basic-auth fallback), the www→apex redirect, a configmaps
+                     ClusterRole for Traefik and the gateway-api-crd HelmChartConfig (see gotchas).
   oauth2-proxy/      Google OAuth2 ForwardAuth backend (wrapper chart over upstream). Backs the
                      `google-auth` Traefik middleware that gates the dashboard. Host: auth.agu.com.ar.
   home-assistant/    Home Assistant + Google Assistant integration. The ONLY private service not behind
@@ -145,7 +146,8 @@ scripts/             CLIs run BY HAND from a workstation — not deployed, not c
                      transmit without --yes. phrase_cues.py reads rekordbox's master.db
                      (pyrekordbox, read-only) and writes a rekordbox.xml with hot cues N bars
                      before each phrase change, imported by hand.
-docs/                Long-form guides (e.g. Google Assistant setup).
+docs/                Long-form guides (e.g. Google Assistant setup). k3s itself is upgraded by
+                     hand over SSH, one minor at a time: docs/k3s.md.
 kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
 ```
 
@@ -417,6 +419,19 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   `service.single: false`): the same merge deletes the TCP 443 port too, and HTTPS
   goes down. Reproduced in a scratch release. `http3.advertisedPort: 443` is
   required as well, or Alt-Svc advertises `:8443`.
+- **traefik-config — k3s's Traefik chart drops unknown values silently, and it
+  changes with every k3s upgrade.** k3s packs each chart's schema as
+  `.schema.yaml`, which Helm never reads, so a key the new chart renamed is just
+  ignored. Chart 42 (k3s 1.37) moved `logs.access` to a top-level `accessLog`, so
+  the HelmChartConfig sets both through one YAML anchor; drop `logs` only once no
+  k3s we run bundles a chart older than 42. Charts 40+ were built for Traefik 3.7
+  and drop `configmaps` from Traefik's ClusterRole, which the pinned 3.8 image's
+  CRD provider reads; `clusterrole-configmaps.yaml` adds it back. Before a k3s
+  upgrade, render the new packaged chart with k3s's values plus ours and diff
+  args, ports and RBAC (docs/k3s.md). `helmchartconfig-gateway-api-crd.yaml`
+  stops k3s 1.37.3's gateway-api-crd upgrade loop (`forceConflicts: false`);
+  keep its `failurePolicy: retry`, because a HelmChartConfig defaults to
+  `reinstall` and reinstalling that chart deletes the Gateway API CRDs.
 - **shelly-config — exactly ONE controller per wall switch.** The outdoor lights
   run `in_mode: "detached"` (the wall switch does not drive its own relay) and an
   on-device mJS script gangs the two. Do NOT also add a Home Assistant automation
