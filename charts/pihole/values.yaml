@@ -282,7 +282,7 @@ dhcp:
 gravityUpdate:
   enabled: true
   schedule: "0 7 * * *"
-  image: curlimages/curl:8.23.0
+  image: curlimages/curl:8.24.0
 
 # Resource requests/limits – tuned small for the RPi.
 resources:
