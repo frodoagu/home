@@ -25,6 +25,8 @@ charts/              Helm charts, one dir per service. Each app/<name>.yaml -> c
   home-assistant/    Home Assistant + Google Assistant integration. The ONLY private service not behind
                      google-auth (its own login stays, so the mobile app / Google Assistant webhook keep
                      working); a Traefik rateLimit on /auth/* throttles login brute-force (see gotchas).
+                     Also runs the Matter controller HA's matter integration drives (matterjs-server,
+                     templates/matter-server.yaml), localhost-only, fabric in HA's PVC.
   cloudflare-ddns/   Dynamic DNS updater.
   agu-spa/         nginx serving the agu.com.ar SPA from the GHCR image (digest pinned by Image Updater).
   psy-sampler/       nginx serving the psy.agu.com.ar psytrance layer sampler (images/psy-sampler → GHCR,
@@ -635,9 +637,19 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   actions, user management and the Matter code disabled, and every `switch`
   hidden (Google exposes visible switches; one enables voice unlock). An event
   entity's state is its last event's time: consumers check it's fresh, since a
-  restore or a return from `unavailable` shows the old one again. No remote
-  lock/unlock works yet (cloud rejects `ble-*`, the rest need a `Secret`). See
+  restore or a return from `unavailable` shows the old one again. Remote
+  lock/unlock can't go through the cloud (it rejects `ble-*`, the rest need a
+  `Secret`): it goes through Matter (next bullet). Only `Lock` is locked;
+  `LockTongueProtruding` is the latch with the deadbolt back. See
   docs/home-assistant.md#front-door-lock.
+- **home-assistant — the Matter server listens on localhost only.**
+  `home-assistant-matter-server` (matterjs-server; python-matter-server is
+  archived) is hostNetwork for IPv6 link-local + mDNS, so without
+  `LISTEN_ADDRESS=127.0.0.1` its unauthenticated WebSocket, which can unlock the
+  front door, would be open to the LAN. HA's entry uses `ws://127.0.0.1:5580/ws`
+  (`.storage`), and the probes dial `127.0.0.1` from the kubelet. Its fabric is
+  `/config/matter-server` on HA's PVC, inside HA's nightly backup: losing it
+  means pairing every Matter device again. See docs/home-assistant.md#matter.
 - **psy-sampler — public image, click-free by lanes.**
   `imagePullSecrets: []` because the image only holds what anyone downloads from
   psy.agu.com.ar; GHCR creates the package PRIVATE on the first CI push, so it must

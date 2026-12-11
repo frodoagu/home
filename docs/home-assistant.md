@@ -265,6 +265,46 @@ esphome run esphome/ble-proxy.yaml      # flashear / OTA
 One leftover: the WiFi-signal sensor kept an old entity_id
 (`sensor.gas_tubo_wifi`) from a previous name of the device.
 
+## Matter
+
+HA's `matter` integration is only a client: the Matter controller (fabric,
+commissioning, subscriptions) is a separate server it drives over a WebSocket.
+HA OS ships it as an add-on; here it is `home-assistant-matter-server`, a
+Deployment in this chart
+([`templates/matter-server.yaml`](../charts/home-assistant/templates/matter-server.yaml),
+`matterServer` in values) running **matterjs-server**. That replaced
+python-matter-server, archived in 2026, and speaks the same API, so HA doesn't
+know the difference.
+
+- **hostNetwork**, like HA: Matter is IPv6 link-local plus mDNS on the LAN.
+  `PRIMARY_INTERFACE=eth0`, because the node also has `cni0`, `flannel.1` and a
+  veth per pod. The Pi has no global IPv6 address and Wi-Fi Matter devices
+  don't need one: on the same LAN they talk link-local. A Thread device would
+  need a border router and IPv6 routes; there is none.
+- **Localhost only** (`LISTEN_ADDRESS=127.0.0.1`). The WebSocket has no auth and
+  can unlock the front door, and hostNetwork would otherwise put it on the LAN.
+  HA's config entry points at `ws://127.0.0.1:5580/ws`. That URL is `.storage`
+  state: on a fresh PVC add the Matter integration and type it in.
+- **Fabric in HA's volume** (`/config/matter-server`, a subPath), so HA's
+  nightly backup, and from there restic to R2, carries it. Losing it means
+  pairing every Matter device again. An init container hands the directory to
+  uid 1000, the image's user.
+- **Its own Deployment**, so a package change that rolls HA doesn't restart it
+  and drop every device's subscription.
+- Its dashboard (nodes, logs, log level) is on the same port:
+  `kubectl -n home-assistant port-forward deploy/home-assistant-matter-server 5580`,
+  then <http://localhost:5580>.
+
+**Adding a device that is already in another app** (Matter multi-admin): open a
+pairing window from the vendor's app, which shows an 11-digit code, valid for a
+few minutes. Then either:
+
+- the HA app on an Android phone on the home Wi-Fi: *Settings > Devices &
+  services > Add device > Add Matter device*, answer that it's already in
+  another app and type the code; or
+- the WebSocket API (`scripts/` has no wrapper; any HA WS client works):
+  `{"type": "matter/commission", "code": "<code>", "network_only": true}`.
+
 ## Air conditioners (SmartIR + Broadlink)
 
 The three split ACs (living room + bedroom + kitchen) are IR-controlled via **Broadlink RM4
@@ -1318,19 +1358,28 @@ Setup (account linking, done once):
 > `scripts/xiaomi_home_names.py urn:miot-spec-v2:device:lock:0000A038:xiaomi-d100e:2 --install`,
 > reload the entry and redo the registry renames.
 
-**No remote lock or unlock yet.** None of the spec's remote actions works from
-HA: `ble-lock`/`ble-unlock` and the emergency unlock are rejected by the cloud
-(`-704220025`, parameter count mismatch), and `remote-*` and `voice-*` take a
-`Secret`. The voice pair is what Xiaomi gives voice assistants: it needs *voice
-unlock* turned on and a voice password set in Mi Home. The lock also speaks
-**Matter**, which would control it on the LAN, but it doesn't advertise it until
-a pairing window is opened from Mi Home.
+**Locking and unlocking go through Matter, not Xiaomi Home.** No remote action
+in the spec works from HA through the cloud: `ble-lock` is rejected
+(`-704220025`, parameter count mismatch; the BLE actions are for a phone next to
+the lock), and `remote-*` and `voice-*` take a `Secret` only Mi Home has. The
+voice pair is what Xiaomi gives voice assistants, and needs *voice unlock* and a
+voice password set in Mi Home. The lock also speaks **Matter** over Wi-Fi, which
+controls it on the LAN with no secret: open a pairing window from Mi Home and
+add it as in [Matter](#matter). It doesn't advertise Matter until then. That
+gives a real `lock` entity, and through it Google Assistant: locking works as
+is, unlocking needs `secure_devices_pin` in the `google_assistant:` block of
+the PVC's `configuration.yaml`. Set it by hand there and never in git (the repo
+is public; `googleAssistant.secureDevicesPin` stays empty). Each Matter fabric
+keeps the lock's radio a little busier, so expect the battery to go faster than
+on Mi Home alone.
 
 [`packages/cerradura.yaml`](../charts/home-assistant/packages/cerradura.yaml)
 adds:
 
 - `binary_sensor.puerta_principal` (door, from the lock's own door sensor) and
-  `binary_sensor.puerta_principal_pestillo` (`lock` class: `on` = unlocked).
+  `binary_sensor.puerta_principal_pestillo` (`lock` class: `on` = unlocked; only
+  `Lock` counts as locked, `LockTongueProtruding` is the latch out with the
+  deadbolt back).
 - **Telegram alerts**: the lock's alarms (wrong fingerprint or code several
   times, the duress fingerprint, door left open or unlocked, keypad forced),
   the motor failing to lock or unlock, a reported fault, and the outside keypad
