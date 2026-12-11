@@ -1,0 +1,110 @@
+{{- if .Values.matterServer.enabled }}
+{{- if not .Values.persistence.enabled }}{{ fail "matterServer keeps its fabric in HA's volume: needs persistence.enabled" }}{{ end }}
+{{- $m := .Values.matterServer }}
+# The Matter controller behind HA's matter integration (docs/home-assistant.md#matter).
+# Its own Deployment, so a package change that rolls HA doesn't drop the
+# subscriptions of every Matter device.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "home-assistant.fullname" . }}-matter-server
+  labels:
+    helm.sh/chart: {{ include "home-assistant.chart" . }}
+    app.kubernetes.io/name: {{ include "home-assistant.name" . }}-matter-server
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ $m.image.tag | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  replicas: 1
+  # hostNetwork: two pods can't hold 5540/udp and 5580 at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      # Not HA's selector labels: the HA Service would route to this pod.
+      app.kubernetes.io/name: {{ include "home-assistant.name" . }}-matter-server
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "home-assistant.name" . }}-matter-server
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      # Matter runs on IPv6 link-local and mDNS, which don't cross the pod network.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      # Same node as HA: it shares HA's RWO volume and HA reaches it on localhost.
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        # The image runs as 1000; HA's volume belongs to root.
+        - name: data-dir
+          image: busybox:1.38
+          command:
+            - sh
+            - -c
+            - mkdir -p /config/{{ $m.subPath }} && chown 1000:1000 /config/{{ $m.subPath }}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      containers:
+        - name: matter-server
+          image: "{{ $m.image.repository }}:{{ $m.image.tag }}"
+          imagePullPolicy: {{ $m.image.pullPolicy }}
+          env:
+            - name: STORAGE_PATH
+              value: /data
+            - name: LISTEN_ADDRESS
+              value: {{ $m.listenAddress | quote }}
+            - name: PORT
+              value: {{ $m.port | quote }}
+            - name: PRIMARY_INTERFACE
+              value: {{ $m.primaryInterface | quote }}
+            - name: MATTER_LOG_FORMAT
+              value: plain
+            - name: NODE_OPTIONS
+              value: "--max-old-space-size={{ $m.heapMiB }}"
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # The kubelet dials from the host, so 127.0.0.1 reaches a localhost-only
+          # listener. The first start loads the DCL before it listens.
+          startupProbe:
+            tcpSocket:
+              host: 127.0.0.1
+              port: {{ $m.port }}
+            periodSeconds: 10
+            failureThreshold: 90
+          livenessProbe:
+            tcpSocket:
+              host: 127.0.0.1
+              port: {{ $m.port }}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            {{- toYaml $m.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /data
+              subPath: {{ $m.subPath }}
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (printf "%s-config" (include "home-assistant.fullname" .)) }}
+{{- end }}

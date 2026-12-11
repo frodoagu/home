@@ -181,6 +181,35 @@ dashboards:
       icon: "mdi:robot-vacuum"
       file: aspiradora.yaml
 
+# Matter controller for HA's matter integration: matterjs-server, which replaced
+# the archived python-matter-server and speaks the same WebSocket API. HA's
+# Matter config entry points at ws://127.0.0.1:5580/ws (UI state, .storage).
+# See docs/home-assistant.md#matter.
+matterServer:
+  enabled: true
+  image:
+    repository: ghcr.io/matter-js/matterjs-server
+    tag: "1.6.1"
+    pullPolicy: IfNotPresent
+  # The WebSocket API has no auth and drives the front-door lock: localhost
+  # only. HA is hostNetwork too, so it reaches it there.
+  listenAddress: 127.0.0.1
+  port: 5580
+  # The LAN NIC. The node also has cni0, flannel.1 and one veth per pod.
+  primaryInterface: eth0
+  # Fabric credentials, in HA's volume so HA's nightly backup takes them to R2.
+  # Losing them means pairing every Matter device again.
+  subPath: matter-server
+  # V8 heap cap, ~75 % of the memory limit.
+  heapMiB: 384
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
 # Resource requests/limits – tune for RPi
 #
 # The 512Mi limit was too tight: steady-state RSS sits at ~490Mi (recorder +
