@@ -25,12 +25,13 @@ template:
         state: "{{ is_state('sensor.cerradura_puerta', 'Open') }}"
         availability: "{{ states('sensor.cerradura_puerta') in ['Open', 'Close'] }}"
 
-      # device_class lock: on = unlocked.
+      # device_class lock: on = unlocked. Only Lock is locked: LockTongueProtruding
+      # is the latch out with the deadbolt back (door shut, not locked).
       - name: Pestillo de la puerta principal
         unique_id: puerta_principal_pestillo
         default_entity_id: binary_sensor.puerta_principal_pestillo
         device_class: lock
-        state: "{{ is_state('sensor.cerradura_pestillo', 'Unlock') }}"
+        state: "{{ not is_state('sensor.cerradura_pestillo', 'Lock') }}"
         availability: >-
           {{ states('sensor.cerradura_pestillo') in ['Lock', 'Unlock', 'LockTongueProtruding'] }}
 
