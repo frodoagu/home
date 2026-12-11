@@ -3,7 +3,7 @@ name: home-assistant
 description: Helm chart for Home Assistant on k3s with Traefik ingress
 type: application
 version: 0.2.1
-appVersion: "2026.12.1"
+appVersion: "2026.12.2"
 keywords:
   - home-assistant
   - home-automation
