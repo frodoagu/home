@@ -112,7 +112,8 @@ any change, same as the packages one.
 
 What this trades away: **a YAML-mode dashboard cannot be edited from the UI.** The
 edit pencil is gone and changes go through git. The default *Overview* dashboard
-stays `mode: storage` and stays editable, so the UI is not read-only everywhere.
+stays in storage mode, its only mode since HA removed `lovelace: mode:`, so it
+stays editable and the UI is not read-only everywhere.
 
 Two rules the schema itself enforces — `url_path` **must contain a hyphen**
 (hence `aires-panel`, not `aires`) and `filename` is relative to `/config`.

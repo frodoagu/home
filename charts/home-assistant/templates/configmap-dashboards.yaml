@@ -13,10 +13,9 @@ metadata:
     {{- include "home-assistant.labels" . | nindent 4 }}
 data:
   lovelace.yaml: |-
-    # Contents of the `lovelace:` key. `mode: storage` keeps the default Overview
-    # dashboard UI-editable; the ones listed here are read from git and are NOT
-    # editable in the UI.
-    mode: storage
+    # Contents of the `lovelace:` key. The default Overview stays UI-editable
+    # (storage is its only mode since HA removed `lovelace: mode:`); the ones
+    # listed here are read from git and are NOT editable in the UI.
     dashboards:
     {{- range .Values.dashboards.items }}
       {{ .urlPath }}:
