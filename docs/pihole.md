@@ -165,6 +165,8 @@ dhcp:
     - { mac: "60:ff:9e:8d:f9:7a", ip: "192.168.0.73", name: "pc-julian" }
     # .80-.89  phones
     - { mac: "28:12:d0:99:e5:e1", ip: "192.168.0.80", name: "celu-fede" }  # motorola edge 70
+    # .90-.99  door locks
+    - { mac: "9c:e5:49:b0:1c:78", ip: "192.168.0.90", name: "cerradura" }  # Xiaomi Self-Install Smart Lock
 ```
 
 ### Random MACs (laptops, phones)
