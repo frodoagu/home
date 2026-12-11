@@ -1,0 +1,183 @@
+# HA package: the front door's Xiaomi Self-Install Smart Lock
+# (xiaomi.lock.d100e). It is cloud-only: the official Xiaomi Home integration
+# gets every property change and event pushed from Xiaomi's cloud, and the
+# `cerradura_*` entities are its, renamed in the entity registry. Their states
+# and the events' attribute keys are the spec's English names (Lock, Unlock,
+# Open, Close; Operation, Alarm, Key ID), set by a local translation override
+# on the PVC. See docs/home-assistant.md#front-door-lock.
+#
+# A lock event's entity state is the event's time, so every consumer checks
+# that the time is fresh: an entity coming back from unavailable, or restored
+# at start, shows its last event again.
+#
+# Operation codes (event.cerradura_aperturas, attribute Operation):
+#   open:  7 fingerprint, 6/10/11 password (permanent, one-time, periodic),
+#          9/0/4 app, Matter, one-click; 8 by hand from inside; 16 emergency
+#   lock:  2 by hand, 17 keypad button, 3/1/5 app, Matter, one-click,
+#          18/19 by itself (auto-lock, door closed)
+#   fail:  20 couldn't unlock, 21 couldn't lock
+template:
+  - binary_sensor:
+      - name: Puerta principal
+        unique_id: puerta_principal
+        default_entity_id: binary_sensor.puerta_principal
+        device_class: door
+        state: "{{ is_state('sensor.cerradura_puerta', 'Open') }}"
+        availability: "{{ states('sensor.cerradura_puerta') in ['Open', 'Close'] }}"
+
+      # device_class lock: on = unlocked.
+      - name: Pestillo de la puerta principal
+        unique_id: puerta_principal_pestillo
+        default_entity_id: binary_sensor.puerta_principal_pestillo
+        device_class: lock
+        state: "{{ is_state('sensor.cerradura_pestillo', 'Unlock') }}"
+        availability: >-
+          {{ states('sensor.cerradura_pestillo') in ['Lock', 'Unlock', 'LockTongueProtruding'] }}
+
+  # Running counts for Grafana: the total, and one attribute per way of opening
+  # and locking (HA's prometheus exports numeric attributes as gauges).
+  - trigger:
+      - platform: state
+        entity_id:
+          - event.cerradura_aperturas
+          - event.cerradura_alarmas
+        not_to: &sin_dato
+          - unavailable
+          - unknown
+    condition:
+      - condition: template
+        value_template: &fresco >-
+          {{ now() - trigger.to_state.state | as_datetime < timedelta(minutes=5)
+             and (trigger.from_state is none or trigger.to_state.state != trigger.from_state.state) }}
+    action:
+      - variables:
+          op: >-
+            {{ trigger.to_state.attributes.get('Operation', -1) | int(-1)
+               if trigger.entity_id == 'event.cerradura_aperturas' else -1 }}
+          alarma: "{{ trigger.entity_id == 'event.cerradura_alarmas' }}"
+    sensor:
+      - name: Cerradura operaciones
+        unique_id: cerradura_operaciones
+        default_entity_id: sensor.cerradura_operaciones
+        icon: mdi:counter
+        state_class: total_increasing
+        state: "{{ this.state | int(0) + 1 }}"
+        attributes:
+          abrio_huella: "{{ this.attributes.abrio_huella | default(0) | int + (op == 7) | int }}"
+          abrio_clave: "{{ this.attributes.abrio_clave | default(0) | int + (op in [6, 10, 11]) | int }}"
+          abrio_app: "{{ this.attributes.abrio_app | default(0) | int + (op in [0, 4, 9]) | int }}"
+          abrio_mano: "{{ this.attributes.abrio_mano | default(0) | int + (op == 8) | int }}"
+          abrio_emergencia: "{{ this.attributes.abrio_emergencia | default(0) | int + (op == 16) | int }}"
+          trabo_mano: "{{ this.attributes.trabo_mano | default(0) | int + (op == 2) | int }}"
+          trabo_teclado: "{{ this.attributes.trabo_teclado | default(0) | int + (op == 17) | int }}"
+          trabo_app: "{{ this.attributes.trabo_app | default(0) | int + (op in [1, 3, 5]) | int }}"
+          trabo_sola: "{{ this.attributes.trabo_sola | default(0) | int + (op in [18, 19]) | int }}"
+          fallas: "{{ this.attributes.fallas | default(0) | int + (op in [20, 21]) | int }}"
+          alarmas: "{{ this.attributes.alarmas | default(0) | int + alarma | int }}"
+
+automation:
+  - id: cerradura_alarma
+    alias: Cerradura - Alarma
+    description: >-
+      Avisa por Telegram las alarmas de la cerradura: huella o clave
+      equivocadas varias veces, huella de coacción, puerta sin cerrar y teclado
+      forzado. Las de pila baja las avisa salud.yaml.
+    trigger:
+      - platform: state
+        entity_id: event.cerradura_alarmas
+        not_to: *sin_dato
+    condition:
+      - condition: template
+        value_template: *fresco
+      - condition: template
+        value_template: "{{ trigger.to_state.attributes.get('Alarm') in [0, 1, 4, 5] }}"
+    action:
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            {{ {0: 'Puerta principal: se equivocaron varias veces de huella o clave.',
+                1: '🚨 Puerta principal: abrieron con la huella de coacción.',
+                4: 'Puerta principal: quedó abierta o sin trabar.',
+                5: '🚨 Puerta principal: están forzando el teclado.'}
+               [trigger.to_state.attributes.get('Alarm')] }}
+    mode: queued
+
+  - id: cerradura_falla
+    alias: Cerradura - Falla
+    description: >-
+      Avisa por Telegram si el motor no pudo trabar o destrabar, si la
+      cerradura reporta una falla o si el teclado de afuera se desvinculó.
+    trigger:
+      - platform: state
+        entity_id: event.cerradura_aperturas
+        not_to: *sin_dato
+        id: operacion
+      - platform: state
+        entity_id: sensor.cerradura_falla
+        to:
+          - MotorFault
+          - LockAbnorma
+          - LockStalled
+          - LockUnknown
+        for: "00:01:00"
+        id: falla
+      - platform: state
+        entity_id: sensor.cerradura_pestillo
+        to: Abnormal
+        for: "00:01:00"
+        id: falla
+      - platform: state
+        entity_id: sensor.cerradura_teclado
+        to:
+          - NotBound
+          - Demolish
+        id: teclado
+    condition:
+      - condition: template
+        value_template: >-
+          {{ trigger.id != 'operacion'
+             or trigger.to_state.attributes.get('Operation') in [20, 21] }}
+      - condition: template
+        value_template: >-
+          {{ trigger.id != 'operacion' or (now() - trigger.to_state.state | as_datetime < timedelta(minutes=5)
+             and (trigger.from_state is none or trigger.to_state.state != trigger.from_state.state)) }}
+    action:
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            {%- if trigger.id == 'operacion' %}
+            Puerta principal: la cerradura no pudo {{ 'destrabar' if trigger.to_state.attributes.get('Operation') == 20 else 'trabar (¿la puerta estaba bien cerrada?)' }}.
+            {%- elif trigger.id == 'teclado' %}
+            🚨 Puerta principal: el teclado de afuera se desvinculó de la cerradura ({{ 'lo sacaron' if trigger.to_state.state == 'Demolish' else 'sin vincular' }}).
+            {%- else %}
+            Puerta principal: la cerradura reporta una falla ({{ {'MotorFault': 'motor', 'LockAbnorma': 'pestillo anormal', 'LockStalled': 'pestillo trabado', 'LockUnknown': 'estado desconocido', 'Abnormal': 'pestillo anormal'}.get(trigger.to_state.state, trigger.to_state.state) }}).
+            {%- endif %}
+    mode: queued
+
+  - id: cerradura_sin_trabar_de_noche
+    alias: Cerradura - Sin trabar de noche
+    description: >-
+      A las 23:30, y si alguien la destraba de 23:30 a 6, a los 15 minutos:
+      avisa por Telegram si la puerta principal sigue sin trabar.
+    trigger:
+      - platform: time
+        at: "23:30:00"
+      # Not from a template sensor that's just been created (HA start, reload).
+      - platform: state
+        entity_id: binary_sensor.puerta_principal_pestillo
+        from: "off"
+        to: "on"
+        for: "00:15:00"
+    condition:
+      - condition: time
+        after: "23:29:00"
+        before: "06:00:00"
+      - condition: state
+        entity_id: binary_sensor.puerta_principal_pestillo
+        state: "on"
+    action:
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            Puerta principal: está sin trabar{{ ' y abierta' if is_state('binary_sensor.puerta_principal', 'on') }}.
+    mode: single

@@ -134,8 +134,8 @@ custom integration, so the chart installs nothing: a fresh PVC sets it up on its
 own. Home Assistant no longer loads `custom_components/hacs` and deletes it once
 the Marketplace has adopted its data.
 
-Custom components (SmartIR, Blueprint Studio, Xiaomi Miot) live on the PVC, outside git, so
-`helm template` says nothing about them. Before a Home Assistant bump, run the
+Custom components (SmartIR, Blueprint Studio, Xiaomi Miot, Xiaomi Home) live on
+the PVC, outside git, so `helm template` says nothing about them. Before a Home Assistant bump, run the
 new image's `check_config` offline against the rendered chart plus the PVC's
 `custom_components`:
 
@@ -1274,6 +1274,79 @@ adds:
 > [Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor)
 > (server `us`) and changes whenever the robot is paired again in Mi Home.
 
+## Front door lock
+
+The front door has a **Xiaomi Self-Install Smart Lock** (`xiaomi.lock.d100e`):
+a motor over the inside thumb-turn plus a keypad outside (fingerprint and code).
+It runs on batteries and its Wi-Fi sleeps: it answers neither ping nor miIO on
+the LAN and only keeps its link to Xiaomi's **`us`** cloud. Host/token, as for
+the vacuum, is therefore impossible, and it comes in through the official
+**Xiaomi Home** integration (`XiaoMi/ha_xiaomi_home`, from the Marketplace).
+That one subscribes to Xiaomi's cloud MQTT, so a property change or an event
+reaches HA within seconds. The Pi-hole reservation (`cerradura`, `.90`) only
+names it.
+
+Setup (account linking, done once):
+
+- Server **United States**, and under advanced options a device filter that
+  **includes only the lock**. Without it the vacuum comes in a second time,
+  next to its Xiaomi Miot entities.
+- The OAuth login returns to `http://homeassistant.local:8123/api/webhook/…`,
+  which doesn't resolve here. Replace `homeassistant.local:8123` in the address
+  bar with `192.168.0.100:8123` and keep the rest of the URL.
+- The integration's language is **English**, plus a local name override. The
+  vendor's translation file has `NA` for 260 of its 270 English strings (and the
+  Spanish ones), and the integration keys each event's attributes by the
+  argument's translated name, so every argument of an opening came in as `NA`,
+  overwriting the others. [`scripts/xiaomi_home_names.py`](../scripts/xiaomi_home_names.py)
+  builds the override from the official spec and writes it to
+  `.storage/xiaomi_home/miot_specs_multi_lang/` (it overrides every string, so
+  the states the packages compare against, `Lock`/`Unlock`/`Open`/`Close`/…, are
+  the spec's whatever the vendor ships). The event arguments get short names:
+  `Operation`, `Alarm`, `Key ID`, `Result`, `Time`.
+- The entities are renamed to `*.cerradura_*` in the entity registry. Visible:
+  `sensor.cerradura_pila`, `_pila_teclado` (battery %) and
+  `event.cerradura_aperturas` / `_alarmas`. Disabled: everything that opens the
+  door or manages users and codes (the `notify.*` actions and the unlock
+  buttons), the Matter pairing code, and raw timestamps and serials. Hidden: the
+  rest, settings included (auto-lock, tones, delays), which still work in
+  automations. Google Assistant exposes every `switch` and `sensor` that isn't
+  hidden, and one of those switches turns voice unlocking on.
+
+> Fresh-PVC recovery: install Xiaomi Home from the Marketplace, link the account
+> as above, set the language to English, run
+> `scripts/xiaomi_home_names.py urn:miot-spec-v2:device:lock:0000A038:xiaomi-d100e:2 --install`,
+> reload the entry and redo the registry renames.
+
+**No remote lock or unlock yet.** None of the spec's remote actions works from
+HA: `ble-lock`/`ble-unlock` and the emergency unlock are rejected by the cloud
+(`-704220025`, parameter count mismatch), and `remote-*` and `voice-*` take a
+`Secret`. The voice pair is what Xiaomi gives voice assistants: it needs *voice
+unlock* turned on and a voice password set in Mi Home. The lock also speaks
+**Matter**, which would control it on the LAN, but it doesn't advertise it until
+a pairing window is opened from Mi Home.
+
+[`packages/cerradura.yaml`](../charts/home-assistant/packages/cerradura.yaml)
+adds:
+
+- `binary_sensor.puerta_principal` (door, from the lock's own door sensor) and
+  `binary_sensor.puerta_principal_pestillo` (`lock` class: `on` = unlocked).
+- **Telegram alerts**: the lock's alarms (wrong fingerprint or code several
+  times, the duress fingerprint, door left open or unlocked, keypad forced),
+  the motor failing to lock or unlock, a reported fault, and the outside keypad
+  coming unpaired. At 23:30, and 15 min after an unlock between 23:30 and 06:00,
+  a message if the door is still unlocked. Low batteries (under 20 % for an
+  hour) and two hours without the cloud are in `salud.yaml`.
+- `sensor.cerradura_operaciones`, a running count for Grafana: the total, and
+  one attribute per way of opening (`abrio_huella`, `_clave`, `_app`, `_mano`,
+  `_emergencia`) and locking (`trabo_mano`, `_teclado`, `_app`, `_sola`), plus
+  `fallas` and `alarmas`.
+
+An event entity's state is the time of its last event, so every consumer checks
+that time is under 5 min old: an entity coming back from `unavailable`, or
+restored at start, shows its last event again. Operation codes are listed at the
+top of the package.
+
 ## Outdoor lights (Shelly) — see [docs/shelly.md](shelly.md)
 
 The two outdoor lights (`light.afuera_interruptor_puerta_principal` /
@@ -1556,6 +1629,14 @@ house: with her there the simulation stays off and the ACs aren't cut.
   wg-easy just adds nothing (a restart reads "no handshake" until the phone
   sends traffic). The parsing lives in
   [`custom_templates/wireguard.jinja`](../charts/home-assistant/custom_templates/wireguard.jinja).
+- **Fede's fingerprint at the front door counts too.** The keypad is outside,
+  so a fingerprint opening is always an arrival: `sensor.fede_ultima_huella_puerta`
+  keeps the time of the last one made with one of his fingerprints, and it
+  joins the two timestamps above, so he is home the moment he opens, before the
+  phone joins the Wi-Fi. His fingerprints are listed by the lock's `Key ID`
+  (`huellas_fede` in the package, read off `event.cerradura_aperturas` after
+  opening with each finger); with the list empty it adds nothing. See
+  [Front door lock](#front-door-lock).
 - **What breaks it on the phone:** a Private DNS hostname (DNS over TLS to
   someone else skips Pi-hole), a VPN other than ours, or Wi-Fi off at home. Private
   DNS **Automatic** is fine: Pi-hole doesn't serve DNS over TLS, so the phone

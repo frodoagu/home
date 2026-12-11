@@ -145,7 +145,9 @@ scripts/             CLIs run BY HAND from a workstation — not deployed, not c
                      washer-dryer's local API (docs/lavarropas-candy.md §8); it refuses to
                      transmit without --yes. phrase_cues.py reads rekordbox's master.db
                      (pyrekordbox, read-only) and writes a rekordbox.xml with hot cues N bars
-                     before each phrase change, imported by hand.
+                     before each phrase change, imported by hand. xiaomi_home_names.py writes
+                     English names for a Xiaomi Home device with placeholder translations
+                     (the front-door lock) into HA's .storage.
 docs/                Long-form guides (e.g. Google Assistant setup). k3s itself is upgraded by
                      hand over SSH, one minor at a time: docs/k3s.md.
 kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
@@ -621,6 +623,21 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   integration matches the English status text to set the vacuum's state. The
   kids' room (stairs without a railing) must stay off the robot's map. See
   docs/home-assistant.md#robot-vacuum.
+- **home-assistant — the front-door lock is cloud-only, through Xiaomi Home.**
+  The Xiaomi Self-Install Smart Lock (`xiaomi.lock.d100e`) is battery Wi-Fi:
+  no ping, no miIO, so host/token is out and the official Xiaomi Home
+  integration (cloud MQTT push, account linked once, device filter = only the
+  lock so the vacuum isn't imported twice) brings it in as `*.cerradura_*`. The
+  vendor's translations are `NA`, and the integration keys event attributes by
+  translated name, so the language is English plus a `.storage` override from
+  `scripts/xiaomi_home_names.py`; `packages/cerradura.yaml` compares against
+  those spec names (`Lock`, `Open`, `Operation`, `Key ID`). Keep the unlock
+  actions, user management and the Matter code disabled, and every `switch`
+  hidden (Google exposes visible switches; one enables voice unlock). An event
+  entity's state is its last event's time: consumers check it's fresh, since a
+  restore or a return from `unavailable` shows the old one again. No remote
+  lock/unlock works yet (cloud rejects `ble-*`, the rest need a `Secret`). See
+  docs/home-assistant.md#front-door-lock.
 - **psy-sampler — public image, click-free by lanes.**
   `imagePullSecrets: []` because the image only holds what anyone downloads from
   psy.agu.com.ar; GHCR creates the package PRIVATE on the first CI push, so it must

@@ -79,6 +79,48 @@ automation:
             {{ trigger.to_state.state }} V. Cambiar la CR2032 antes de que se corte.
     mode: single
 
+  - id: salud_cerradura_pila_baja
+    alias: Salud - Pila baja en la cerradura
+    description: >-
+      Las pilas de la cerradura de la puerta principal y de su teclado de
+      afuera. Sin la del teclado no se puede entrar con huella ni clave, solo
+      con la llave.
+    trigger:
+      - platform: numeric_state
+        entity_id:
+          - sensor.cerradura_pila
+          - sensor.cerradura_pila_teclado
+        below: 20
+        for: "01:00:00"
+    action:
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            Cerradura de la puerta principal: la pila {{ 'del teclado de afuera'
+            if trigger.entity_id == 'sensor.cerradura_pila_teclado' else 'de la cerradura' }}
+            está en {{ trigger.to_state.state }} %. Cambiarla antes de que se corte.
+    mode: single
+
+  - id: salud_cerradura_sin_conexion
+    alias: Salud - Cerradura sin conexión
+    description: >-
+      La cerradura llega a HA solo por la nube de Xiaomi. Sin conexión no hay
+      avisos de alarma ni llegada por huella (presencia.yaml).
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.cerradura_wifi
+        to:
+          - "off"
+          - "unavailable"
+        for: "02:00:00"
+    action:
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            Cerradura de la puerta principal: hace 2 h que no se conecta a la
+            nube de Xiaomi. Revisar las pilas y el Wi-Fi.
+    mode: single
+
   - id: salud_proxy_bluetooth_caido
     alias: Salud - Proxy Bluetooth caído
     description: >-

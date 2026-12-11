@@ -24,6 +24,10 @@
 # query instead, while the endpoint is inside the house (the LAN, or the home's
 # public IP through the router's NAT loopback). Each phone's WireGuard client
 # is found by its tunnel IP, like the Pi-hole one by its LAN IP.
+#
+# Fede's fingerprint on the front door's keypad (cerradura.yaml) counts as a
+# query too, so he is home the moment he opens, before his phone joins the
+# Wi-Fi. The keypad is outside, so a fingerprint is always an arrival.
 
 rest:
   - resource: http://192.168.0.100:8080/api/queries?client_ip=192.168.0.80&length=1
@@ -78,6 +82,28 @@ rest:
         value_template: "{{ value | regex_findall('(?m)^ip=([0-9.]+)$') | first | default('') }}"
 
 template:
+  # The last time one of Fede's fingerprints opened the front door. The Key IDs
+  # are the lock's (event.cerradura_aperturas, attribute Key ID).
+  - trigger:
+      - platform: state
+        entity_id: event.cerradura_aperturas
+        not_to:
+          - unavailable
+          - unknown
+    condition:
+      - condition: template
+        value_template: >-
+          {%- set huellas_fede = [] %}
+          {{- trigger.to_state.attributes.get('Operation') == 7
+              and trigger.to_state.attributes.get('Key ID') in huellas_fede }}
+    sensor:
+      - name: Fede - última huella en la puerta
+        unique_id: fede_ultima_huella_puerta
+        default_entity_id: sensor.fede_ultima_huella_puerta
+        device_class: timestamp
+        icon: mdi:fingerprint
+        state: "{{ trigger.to_state.state }}"
+
   # Unavailable until the first poll and while Pi-hole doesn't answer, so
   # neither an HA nor a Pi-hole restart is a departure or an arrival (the
   # WireGuard handshake is optional: unavailable, it just doesn't count):
@@ -91,7 +117,8 @@ template:
         state: >-
           {%- set dns = states('sensor.celu_fede_ultima_consulta_dns') | as_datetime(none) %}
           {%- set wg = states('sensor.celu_fede_ultimo_handshake_en_casa') | as_datetime(none) %}
-          {%- set t = [dns, wg] | reject('none') | max if dns or wg else none %}
+          {%- set huella = states('sensor.fede_ultima_huella_puerta') | as_datetime(none) %}
+          {%- set t = [dns, wg, huella] | reject('none') | max if dns or wg or huella else none %}
           {%- set bateria = states('sensor.motorola_edge_70_battery_level') | float(100) %}
           {%- set de_noche = t is not none and (t | as_local).hour < 8 %}
           {%- set tope = 45 if de_noche or bateria < 16 else 30 %}

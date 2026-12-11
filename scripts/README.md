@@ -8,9 +8,10 @@ Argo CD or called by a chart.
 | [`candyctl.py`](#candyctlpy) | Read and drive the Candy washer-dryer over its local HTTP API | `lavarropas.lan` on the LAN |
 | [`phrase_cues.py`](#phrase_cuespy) | Write rekordbox hot cues N bars before every phrase change | rekordbox's local `master.db` |
 | [`vpn-user.sh`](#vpn-usersh) | Add, list or remove who can sign in to the VPN admin with Google, and hand devices over | the `wg-easy` pod, via `kubectl exec` |
+| [`xiaomi_home_names.py`](#xiaomi_home_namespy) | Write English names for a Xiaomi Home device whose vendor translations are `NA` | miot-spec.org, then the `home-assistant` pod via `kubectl exec` |
 
-The two Python 3 scripts are single files: `candyctl.py` uses only the
-standard library; `phrase_cues.py` needs [`pyrekordbox`](https://github.com/dylanljones/pyrekordbox).
+The Python 3 scripts are single files: `candyctl.py` and `xiaomi_home_names.py`
+use only the standard library; `phrase_cues.py` needs [`pyrekordbox`](https://github.com/dylanljones/pyrekordbox).
 `vpn-user.sh` needs only bash and `kubectl`.
 
 ---
@@ -342,3 +343,39 @@ scripts/vpn-user.sh give someone@example.com "Pixel"  # the device named "Pixel"
   them): delete those in the UI, or `give` them to someone, first.
 - Emails are lowercased (Google sends them that way and wg-easy matches them
   exactly). `WG_EASY_NAMESPACE` overrides the namespace (default `wg-easy`).
+
+---
+
+## xiaomi_home_names.py
+
+The Xiaomi Home integration names entities, enum states and event attributes
+from the vendor's translation file. Some vendors ship `NA` for nearly every
+string (the front door's lock does), which leaves the entities unreadable and,
+worse, every event argument under the same `NA` key. This builds the
+integration's local override from the device's official MIoT spec, so every
+name, state and argument is the spec's English. Argument names that packages
+read are fixed per device in `ARGUMENTS`. See
+[docs/home-assistant.md](../docs/home-assistant.md#front-door-lock).
+
+### Requirements
+
+- Python 3, no third-party packages; internet access to `miot-spec.org`.
+- For `--install`, `kubectl` pointed at the cluster (the repo's `kubeconfig`).
+- The integration's language set to **English**: the override is the `en` one.
+
+### Usage
+
+```text
+xiaomi_home_names.py URN [--install]
+```
+
+`URN` is the device's spec, as named in `.storage/xiaomi_home/miot_specs/` on the
+PVC. Without `--install` the override goes to stdout. With it, the file is
+written to `.storage/xiaomi_home/miot_specs_multi_lang/<URN>.dict` and the
+cached parsed spec is deleted, so the names apply once the Xiaomi Home entry is
+reloaded (Settings > Devices & services, or the config entry's reload).
+
+```bash
+KUBECONFIG=./kubeconfig scripts/xiaomi_home_names.py \
+  urn:miot-spec-v2:device:lock:0000A038:xiaomi-d100e:2 --install
+```
