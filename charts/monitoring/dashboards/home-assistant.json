@@ -3044,6 +3044,751 @@
     },
     {
       "type": "row",
+      "title": "🔐 Puerta principal",
+      "collapsed": false,
+      "id": 62,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 123
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Pestillo",
+      "description": "La cerradura Xiaomi de la puerta principal (packages/cerradura.yaml).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Trabada",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Sin trabar",
+                  "color": "orange",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_binary_sensor_state{entity=\"binary_sensor.puerta_principal_pestillo\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 63,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 124
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Puerta",
+      "description": "Del sensor de puerta de la cerradura.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Cerrada",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Abierta",
+                  "color": "orange",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_binary_sensor_state{entity=\"binary_sensor.puerta_principal\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 64,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 124
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Aperturas",
+      "description": "Aperturas en el rango elegido: huella, clave, app, a mano y emergencia.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "round((sum(increase(homeassistant_sensor_attr_abrio_huella{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_clave{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_app{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_mano{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_emergencia{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 65,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 124
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Alarmas",
+      "description": "Alarmas de la cerradura en el rango (huella o clave equivocadas, coacción, puerta sin trabar, teclado forzado, pila baja). Las importantes llegan por Telegram.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "round(sum(increase(homeassistant_sensor_attr_alarmas{entity=\"sensor.cerradura_operaciones\"}[$__range]))) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 66,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 124
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Pila de la cerradura",
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "green",
+                "value": 40
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_sensor_unit_percent{entity=\"sensor.cerradura_pila\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 67,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 124
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Pila del teclado",
+      "description": "Sin esta pila no se entra ni con huella ni con clave, solo con la llave.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "green",
+                "value": 40
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_sensor_unit_percent{entity=\"sensor.cerradura_pila_teclado\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 68,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 124
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Puerta principal",
+      "description": "El pestillo (trabada o no) y la puerta (abierta o cerrada), según la cerradura.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Trabada",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Sin trabar",
+                  "color": "orange",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Cerrada",
+                  "color": "#4a4a4a",
+                  "index": 2
+                },
+                "3": {
+                  "text": "Abierta",
+                  "color": "blue",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#4a4a4a"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "rowHeight": 0.85,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_binary_sensor_state{entity=\"binary_sensor.puerta_principal_pestillo\"})",
+          "legendFormat": "Pestillo",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_binary_sensor_state{entity=\"binary_sensor.puerta_principal\"}) + 2",
+          "legendFormat": "Puerta",
+          "refId": "B"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 69,
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 128
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Aperturas por día",
+      "description": "Cada barra va de 21 a 21 h (los días de VictoriaMetrics son UTC).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "barAlignment": -1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_abrio_huella{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "Huella",
+          "refId": "A",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_abrio_clave{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "Clave",
+          "refId": "B",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_abrio_app{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "App",
+          "refId": "C",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_abrio_mano{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "A mano, de adentro",
+          "refId": "D",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_abrio_emergencia{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "Emergencia",
+          "refId": "E",
+          "interval": "1d"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 70,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 133
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Trabadas por día",
+      "description": "Sola = autotraba o al cerrar la puerta, si está activada en la app.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "barAlignment": -1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_trabo_sola{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "Sola",
+          "refId": "A",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_trabo_mano{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "A mano",
+          "refId": "B",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_trabo_teclado{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "Teclado",
+          "refId": "C",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_attr_trabo_app{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "legendFormat": "App",
+          "refId": "D",
+          "interval": "1d"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 71,
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 133
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Pilas",
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "lineInterpolation": "stepAfter"
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_sensor_unit_percent{entity=\"sensor.cerradura_pila\"})",
+          "legendFormat": "Cerradura",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(homeassistant_sensor_unit_percent{entity=\"sensor.cerradura_pila_teclado\"})",
+          "legendFormat": "Teclado",
+          "refId": "B"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 72,
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 133
+      }
+    },
+    {
+      "type": "row",
       "title": "🩺 Home Assistant",
       "collapsed": false,
       "id": 41,
@@ -3051,7 +3796,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 123
+        "y": 141
       },
       "panels": []
     },
@@ -3119,7 +3864,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 124
+        "y": 142
       }
     },
     {
@@ -3172,7 +3917,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 124
+        "y": 142
       }
     },
     {
@@ -3224,7 +3969,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 124
+        "y": 142
       }
     },
     {
@@ -3276,7 +4021,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 124
+        "y": 142
       }
     },
     {
@@ -3329,7 +4074,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 124
+        "y": 142
       }
     },
     {
@@ -3398,7 +4143,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 124
+        "y": 142
       }
     },
     {
@@ -3629,7 +4374,7 @@
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 128
+        "y": 146
       }
     },
     {
@@ -3688,7 +4433,7 @@
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 128
+        "y": 146
       }
     },
     {
@@ -4157,7 +4902,7 @@
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 128
+        "y": 146
       }
     }
   ],
