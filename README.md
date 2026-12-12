@@ -237,8 +237,9 @@ sudo rpi-eeprom-config | grep -E 'WAIT_FOR_POWER_BUTTON|POWER_OFF_ON_HALT|BOOT_O
 # Load WireGuard at boot for the VPN (charts/wg-easy, docs/vpn.md)
 echo wireguard | sudo tee /etc/modules-load.d/wireguard.conf
 
-# A static IP / DHCP reservation for the Pi is strongly recommended so your
-# router port-forwarding and DNS records stay valid.
+# The Pi needs a static IP (Pi-hole is the LAN's DHCP server) that survives
+# the router being off: the static-eth0 profile and the ignore-carrier drop-in
+# in docs/pihole.md.
 sudo reboot
 ```
 

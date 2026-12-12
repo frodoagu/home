@@ -69,6 +69,32 @@ kubectl get nodes -o wide                                     # Ready, INTERNAL-
 
 Revert to DHCP: `sudo nmcli con delete static-eth0`.
 
+### Keep the IP when the router is off (`ignore-carrier`)
+
+By default NetworkManager deactivates `static-eth0` a few seconds after `eth0` loses
+carrier (`activated -> unavailable (reason 'carrier-changed')` in its journal) and takes
+`192.168.0.100` off the host with it. The cluster lives on that address: the
+`kubernetes` Service endpoint, the kubelet, and every hostNetwork pod (node-exporter,
+Home Assistant, Pi-hole). So with the router off, the Pi stays up and the pod-network
+pods keep running, but nothing can reach the node IP. Pods get `network is unreachable`
+on `10.43.0.1:443`, liveness probes restart the hostNetwork pods, and vmagent records
+nothing for those targets. A router power-cut on 2026-12-11 left a 4.5 h hole in
+Grafana this way. A drop-in keeps the connection active without carrier:
+
+```bash
+sudo tee /etc/NetworkManager/conf.d/eth0-ignore-carrier.conf <<'EOF'
+[device-eth0]
+match-device=interface-name:eth0
+ignore-carrier=yes
+EOF
+sudo nmcli general reload conf          # live, the connection is not touched
+NetworkManager --print-config | grep -A2 device-eth0
+```
+
+It also lets `static-eth0` activate at boot before the router is back. To check it,
+unplug the Pi's cable for ~30 s: `ip -4 -br addr show eth0` keeps `.100`, and the
+journal shows `carrier: link disconnected` but no `activated -> unavailable`.
+
 ### Does it self-recover from a full power cut? Yes — with the static IP
 
 ```

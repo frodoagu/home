@@ -398,6 +398,13 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   HA and the Pi being down). Renumbering a device is never just a `values.yaml`
   edit — Broadlink, webOS, WiZ and ESPHome are config-flow integrations whose host
   lives in HA's `/config/.storage`, unreachable from git. See docs/pihole.md.
+- **host — a router power-cut takes the node IP away unless NetworkManager ignores
+  carrier.** With `eth0` down, NM deactivates `static-eth0` and removes
+  `192.168.0.100`, the API server's endpoint and every hostNetwork pod's address:
+  pods get `network is unreachable`, hostNetwork pods crash-loop and Grafana shows
+  a hole while the Pi is up. `/etc/NetworkManager/conf.d/eth0-ignore-carrier.conf`
+  (`ignore-carrier=yes`) keeps it. It's host-side, not in git
+  (docs/pihole.md#keep-the-ip-when-the-router-is-off-ignore-carrier).
 - **traefik-config + pihole — split-horizon DNS must also cover the HTTPS (SVCB)
   record.** Pi-hole's `localRecords` are hosts-file entries, so they override
   A/AAAA only; forwarded, the type-65 query gets Cloudflare's answer with an
