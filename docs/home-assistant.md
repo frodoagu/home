@@ -1382,7 +1382,8 @@ adds:
   `Lock` counts as locked, `LockTongueProtruding` is the latch out with the
   deadbolt back).
 - **Telegram alerts**: the lock's alarms (wrong fingerprint or code several
-  times, the duress fingerprint, door left open or unlocked, keypad forced),
+  times, the duress fingerprint, door left open or unlocked (23:00-07:00
+  only), keypad forced),
   the motor failing to lock or unlock, a reported fault, and the outside keypad
   coming unpaired. At 23:30, and 15 min after an unlock between 23:30 and 06:00,
   a message if the door is still unlocked. Low batteries (under 20 % for an
@@ -1392,9 +1393,11 @@ adds:
   `_emergencia`) and locking (`trabo_mano`, `_teclado`, `_app`, `_sola`), plus
   `fallas` and `alarmas`.
 
-An event entity's state is the time of its last event, so every consumer checks
-that time is under 5 min old: an entity coming back from `unavailable`, or
-restored at start, shows its last event again. Operation codes are listed at the
+An event entity's state is the time of its last event. The lock's entities flap
+to `unavailable` every few minutes and come back showing that event again, as a
+restore at start does, so every consumer skips changes from
+`unavailable`/`unknown` and checks the time is under 5 min old (the age check
+alone let one alarm through three times). Operation codes are listed at the
 top of the package.
 
 ## Outdoor lights (Shelly) — see [docs/shelly.md](shelly.md)

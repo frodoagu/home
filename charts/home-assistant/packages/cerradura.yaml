@@ -6,9 +6,10 @@
 # Open, Close; Operation, Alarm, Key ID), set by a local translation override
 # on the PVC. See docs/home-assistant.md#front-door-lock.
 #
-# A lock event's entity state is the event's time, so every consumer checks
-# that the time is fresh: an entity coming back from unavailable, or restored
-# at start, shows its last event again.
+# A lock event's entity state is the event's time. The entity flaps to
+# unavailable every few minutes and comes back showing its last event again,
+# and a restore at start does too, so every consumer skips a change from
+# unavailable/unknown and checks that the time is fresh.
 #
 # Operation codes (event.cerradura_aperturas, attribute Operation):
 #   open:  7 fingerprint, 6/10/11 password (permanent, one-time, periodic),
@@ -42,9 +43,10 @@ template:
         entity_id:
           - event.cerradura_aperturas
           - event.cerradura_alarmas
-        not_to: &sin_dato
+        not_from: &sin_dato
           - unavailable
           - unknown
+        not_to: *sin_dato
     condition:
       - condition: template
         value_template: &fresco >-
@@ -81,17 +83,20 @@ automation:
     alias: Cerradura - Alarma
     description: >-
       Avisa por Telegram las alarmas de la cerradura: huella o clave
-      equivocadas varias veces, huella de coacción, puerta sin cerrar y teclado
-      forzado. Las de pila baja las avisa salud.yaml.
+      equivocadas varias veces, huella de coacción, puerta sin cerrar (solo de
+      23 a 7) y teclado forzado. Las de pila baja las avisa salud.yaml.
     trigger:
       - platform: state
         entity_id: event.cerradura_alarmas
+        not_from: *sin_dato
         not_to: *sin_dato
     condition:
       - condition: template
         value_template: *fresco
       - condition: template
-        value_template: "{{ trigger.to_state.attributes.get('Alarm') in [0, 1, 4, 5] }}"
+        value_template: >-
+          {% set alarma = trigger.to_state.attributes.get('Alarm') %}
+          {{ alarma in [0, 1, 5] or (alarma == 4 and (now().hour >= 23 or now().hour < 7)) }}
     action:
       - action: script.avisar_telegram
         data:
@@ -111,6 +116,7 @@ automation:
     trigger:
       - platform: state
         entity_id: event.cerradura_aperturas
+        not_from: *sin_dato
         not_to: *sin_dato
         id: operacion
       - platform: state
