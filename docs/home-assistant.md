@@ -1401,10 +1401,12 @@ in the spec works from HA through the cloud: `ble-lock` is rejected
 (`-704220025`, parameter count mismatch; the BLE actions are for a phone next to
 the lock), and `remote-*` and `voice-*` take a `Secret` only Mi Home has. The
 voice pair is what Xiaomi gives voice assistants, and needs *voice unlock* and a
-voice password set in Mi Home. The lock also speaks **Matter** over Wi-Fi, which
-controls it on the LAN with no secret: open a pairing window from Mi Home and
-add it as in [Matter](#matter). It doesn't advertise Matter until then. That
-gives a real `lock` entity, and through it Google Assistant: locking works as
+voice password set in Mi Home. The lock also speaks **Matter**, over
+**Thread**, which controls it with no secret through the border router on the
+Pi ([Thread](#thread)). Paired 2026-12-15: a pairing window from Mi Home (it
+only advertises over Bluetooth), then *Add Matter device* in the HA app next to
+the door. That gives `lock.puerta_principal` (device "Cerradura", which is the
+name Google uses), and through it Google Assistant: locking works as
 is, unlocking needs `secure_devices_pin` in the `google_assistant:` block of
 the PVC's `configuration.yaml`. Set it by hand there and never in git (the repo
 is public; `googleAssistant.secureDevicesPin` stays empty). Each Matter fabric
