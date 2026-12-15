@@ -210,6 +210,38 @@ matterServer:
       cpu: 500m
       memory: 512Mi
 
+# OpenThread border router: the front-door lock's Matter runs over Thread. HA's
+# otbr entry points at http://127.0.0.1:8081 (UI state, .storage). See
+# docs/home-assistant.md#thread.
+otbr:
+  enabled: true
+  image:
+    repository: openthread/border-router
+    # Built from ot-br-posix main; only sha-* tags are fixed.
+    tag: sha-84213ac
+    pullPolicy: IfNotPresent
+  # An ESP32-C6 running ESP-IDF's ot_rcp (UART0, through the board's CH343).
+  radio:
+    device: /dev/serial/by-id/usb-1a86_USB_Single_Serial_5CF7119949-if00
+    baudRate: 460800
+  infraInterface: eth0
+  # The REST API can replace the Thread network: localhost only, like the
+  # Matter server. The web UI moves off 8080, which is Pi-hole's.
+  restPort: 8081
+  webPort: 8082
+  # syslog levels: 5 notice, 7 debug.
+  logLevel: 5
+  # The Thread network's dataset, in HA's volume so the nightly backup takes it
+  # to R2. Losing it means joining every Thread device again.
+  subPath: otbr
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 300m
+      memory: 128Mi
+
 # Resource requests/limits – tune for RPi
 #
 # The 512Mi limit was too tight: steady-state RSS sits at ~490Mi (recorder +

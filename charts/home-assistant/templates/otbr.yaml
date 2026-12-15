@@ -1,0 +1,115 @@
+{{- if .Values.otbr.enabled }}
+{{- if not .Values.persistence.enabled }}{{ fail "otbr keeps the Thread network in HA's volume: needs persistence.enabled" }}{{ end }}
+{{- $o := .Values.otbr }}
+# The Thread border router behind HA's otbr and thread integrations, driving an
+# ESP32-C6 on the Pi's USB as its radio (docs/home-assistant.md#thread).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "home-assistant.fullname" . }}-otbr
+  labels:
+    helm.sh/chart: {{ include "home-assistant.chart" . }}
+    app.kubernetes.io/name: {{ include "home-assistant.name" . }}-otbr
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ $o.image.tag | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  replicas: 1
+  # One radio, one wpan0.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "home-assistant.name" . }}-otbr
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "home-assistant.name" . }}-otbr
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      # wpan0, its routes and the firewall rules belong on the host, next to
+      # the Matter server that reaches Thread devices through them.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        # Routes LAN hosts (the phone that pairs a device) into the Thread
+        # network. accept_ra stays 0: the router's RAs would give the Pi a
+        # public IPv6 address.
+        - name: ipv6-forwarding
+          image: busybox:1.38
+          command: ["sysctl", "-w", "net.ipv6.conf.all.forwarding=1"]
+          securityContext:
+            privileged: true
+      containers:
+        - name: otbr
+          image: "{{ $o.image.repository }}:{{ $o.image.tag }}"
+          imagePullPolicy: {{ $o.image.pullPolicy }}
+          env:
+            - name: OT_RCP_DEVICE
+              value: "spinel+hdlc+uart:///dev/ttyRCP?uart-baudrate={{ $o.radio.baudRate }}"
+            - name: OT_INFRA_IF
+              value: {{ $o.infraInterface | quote }}
+            - name: OT_THREAD_IF
+              value: wpan0
+            - name: OT_LOG_LEVEL
+              value: {{ $o.logLevel | quote }}
+            - name: OT_REST_LISTEN_ADDR
+              value: 127.0.0.1
+            - name: OT_REST_LISTEN_PORT
+              value: {{ $o.restPort | quote }}
+            - name: OT_WEB_LISTEN_ADDR
+              value: 127.0.0.1
+            - name: OT_WEB_LISTEN_PORT
+              value: {{ $o.webPort | quote }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          # A TUN interface, its routes and ip6tables/ipset rules in the host's
+          # network namespace.
+          securityContext:
+            privileged: true
+          startupProbe:
+            tcpSocket:
+              host: 127.0.0.1
+              port: {{ $o.restPort }}
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket:
+              host: 127.0.0.1
+              port: {{ $o.restPort }}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            {{- toYaml $o.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /data
+              subPath: {{ $o.subPath }}
+            - name: radio
+              mountPath: /dev/ttyRCP
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (printf "%s-config" (include "home-assistant.fullname" .)) }}
+        # By id, not ttyACMn: the board also shows up as a second serial port.
+        - name: radio
+          hostPath:
+            path: {{ $o.radio.device }}
+            type: CharDevice
+{{- end }}

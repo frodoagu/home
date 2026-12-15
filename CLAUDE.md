@@ -26,7 +26,9 @@ charts/              Helm charts, one dir per service. Each app/<name>.yaml -> c
                      google-auth (its own login stays, so the mobile app / Google Assistant webhook keep
                      working); a Traefik rateLimit on /auth/* throttles login brute-force (see gotchas).
                      Also runs the Matter controller HA's matter integration drives (matterjs-server,
-                     templates/matter-server.yaml), localhost-only, fabric in HA's PVC.
+                     templates/matter-server.yaml), localhost-only, fabric in HA's PVC,
+                     and the Thread border router it reaches Thread devices through
+                     (openthread/border-router + an ESP32-C6 radio on USB, templates/otbr.yaml).
   cloudflare-ddns/   Dynamic DNS updater.
   agu-spa/         nginx serving the agu.com.ar SPA from the GHCR image (digest pinned by Image Updater).
   psy-sampler/       nginx serving the psy.agu.com.ar psytrance layer sampler (images/psy-sampler → GHCR,
@@ -657,6 +659,18 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   (`.storage`), and the probes dial `127.0.0.1` from the kubelet. Its fabric is
   `/config/matter-server` on HA's PVC, inside HA's nightly backup: losing it
   means pairing every Matter device again. See docs/home-assistant.md#matter.
+- **home-assistant — the Thread border router is the host's.** The lock's
+  Matter is Thread, so `templates/otbr.yaml` runs OpenThread's
+  `openthread/border-router` (only `sha-*` tags are fixed) on an ESP32-C6
+  flashed with ESP-IDF's `ot_rcp`, mounted by its `/dev/serial/by-id` path
+  (the board has a second serial port, the chip's own USB). It is
+  privileged + hostNetwork: `wpan0`, its routes and the image's ip6tables/
+  ipset rules sit in the host's namespace, and an init container sets
+  IPv6 `all.forwarding=1` so a phone on the LAN reaches Thread devices.
+  Keep `eth0` `accept_ra` at 0 (the router's RAs would put a public IPv6
+  address on the Pi). REST on `127.0.0.1:8081` (it can replace the
+  network), web UI on 8082 (8080 is Pi-hole's). The dataset is
+  `/config/otbr` on HA's PVC. See docs/home-assistant.md#thread.
 - **psy-sampler — public image, click-free by lanes.**
   `imagePullSecrets: []` because the image only holds what anyone downloads from
   psy.agu.com.ar; GHCR creates the package PRIVATE on the first CI push, so it must

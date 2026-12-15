@@ -280,8 +280,9 @@ know the difference.
 - **hostNetwork**, like HA: Matter is IPv6 link-local plus mDNS on the LAN.
   `PRIMARY_INTERFACE=eth0`, because the node also has `cni0`, `flannel.1` and a
   veth per pod. The Pi has no global IPv6 address and Wi-Fi Matter devices
-  don't need one: on the same LAN they talk link-local. A Thread device would
-  need a border router and IPv6 routes; there is none.
+  don't need one: on the same LAN they talk link-local. Thread devices are
+  reached through the border router's `wpan0` on the same host
+  ([Thread](#thread)).
 - **Localhost only** (`LISTEN_ADDRESS=127.0.0.1`). The WebSocket has no auth and
   can unlock the front door, and hostNetwork would otherwise put it on the LAN.
   HA's config entry points at `ws://127.0.0.1:5580/ws`. That URL is `.storage`
@@ -305,6 +306,42 @@ few minutes. Then either:
   another app and type the code; or
 - the WebSocket API (`scripts/` has no wrapper; any HA WS client works):
   `{"type": "matter/commission", "code": "<code>", "network_only": true}`.
+
+## Thread
+
+The front-door lock's Matter runs over **Thread**, not Wi-Fi: the pairing
+window Mi Home opens only advertises over Bluetooth, and the HA app then asks
+for a Thread border router. That is `home-assistant-otbr`
+([`templates/otbr.yaml`](../charts/home-assistant/templates/otbr.yaml), `otbr`
+in values): OpenThread's own `openthread/border-router` image, driving an
+**ESP32-C6 on the Pi's USB** as its radio. The Pi has no 802.15.4 radio.
+
+- **The radio** is the C6 running ESP-IDF's `examples/openthread/ot_rcp`,
+  built unchanged for `esp32c6` (UART0 at 460800 baud, RCP API 11 with IDF
+  v6.1.1). The board shows up as two serial ports behind one connector: its
+  CH343 (UART0, the radio) and the chip's own USB. So the chart mounts it by
+  id (`otbr.radio.device`), and another board means another id. To rebuild:
+  `idf.py set-target esp32c6 build` in that example inside
+  `espressif/idf:v6.1.1`, then `esptool write-flash` through the CH343 port
+  (the chip's USB port hung at `Connecting...`). A firmware whose RCP API is
+  too old or too new for the image shows up as an otbr-agent startup error.
+- **hostNetwork and privileged**: `wpan0`, its routes and the image's
+  ip6tables/ipset rules live on the host, next to the Matter server that
+  reaches Thread devices through them. The image adds its rules at start and
+  removes them on exit (it also accepts IPv4 forwarding in and out of `eth0`,
+  for NAT64). An init container sets `net.ipv6.conf.all.forwarding=1`, so a
+  phone on the LAN reaches Thread devices through the Pi. `accept_ra` on
+  `eth0` stays 0: the router's RAs would give the Pi a public IPv6 address.
+- **Localhost only**: the REST API (`127.0.0.1:8081`, HA's `otbr` entry,
+  `.storage`) can replace the Thread network, and the web UI moves to
+  `127.0.0.1:8082` because 8080 is Pi-hole's.
+- **The network in HA's volume** (`/config/otbr`), inside HA's nightly backup.
+  Losing it means joining every Thread device again.
+
+**Pairing a Thread device**: HA's Thread integration must list this border
+router's network as preferred. Then, on the phone, *HA app > Settings >
+Companion app > Troubleshooting > Sync Thread credentials*, and *Add Matter
+device* as for any other Matter device.
 
 ## Air conditioners (SmartIR + Broadlink)
 
