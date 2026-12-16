@@ -1726,7 +1726,7 @@ tells who is home from the phones' DNS traffic on Pi-hole, not from GPS:
 
 | Entity | Phone | Found by | Home while the last query is under | Used for |
 |---|---|---|---|---|
-| `binary_sensor.fede_en_casa` | Fede's | IP `192.168.0.80` (`client_ip`) | 30 min; 45 if that query was 00:00-08:00 or the battery is 5-15 %; never at 0-4 % | **The only presence that triggers anything**: AC arrival, evening lamps |
+| `binary_sensor.fede_en_casa` | Fede's | IP `192.168.0.80` (`client_ip`) or DHCP hostname `motorola-edge-70.lan` (`client_name`), the newer | 30 min; 45 if that query was 00:00-08:00 or the battery is 5-15 %; never at 0-4 % | **The only presence that triggers anything**: AC arrival, evening lamps |
 | `binary_sensor.irupe_en_casa` | Irupé's | DHCP hostname `S22-de-Irupe.lan` (`client_name`) | 90 min | Only through `casa_ocupada` |
 | `binary_sensor.casa_ocupada` | either | — | — | "Somebody home": presence simulation, AC schedules, empty-house AC off and front-door lock |
 
@@ -1764,13 +1764,19 @@ house: with her there the simulation stays off and the ACs aren't cut.
   restart is a departure or an arrival. The `rest` sensor doesn't restore its
   state, so a stale timestamp never survives a restart. With no query in
   Pi-hole's 24 h window it reads the epoch: away.
-- **Fede's phone is found by IP**, the `celu-fede` reservation in
-  [`charts/pihole/values.yaml`](../charts/pihole/values.yaml). That holds only
-  while it joins with its device MAC; a randomized MAC gets a pool address and
-  the sensor reads away. **Irupé's randomizes its MAC** (a new one per network),
-  so it's found by the hostname it sends over DHCP, which Pi-hole files its
-  queries under. Renaming the phone breaks it. Pi-hole's login is off, so the
-  API needs no password.
+- **Fede's phone is found by IP and by hostname.** With its device MAC it gets
+  the `celu-fede` reservation in
+  [`charts/pihole/values.yaml`](../charts/pihole/values.yaml), and Pi-hole files
+  its queries under that name and IP. Android keeps the MAC setting per SSID, so
+  on an SSID where it still randomizes (2026-12-15 it moved to one and read away
+  for a day at home) it gets a pool address and Pi-hole files it under the
+  hostname it sends over DHCP, `motorola-edge-70.lan`. Neither query sees both
+  cases, so there are two sensors (`sensor.celu_fede_ultima_consulta_dns`,
+  `sensor.celu_fede_mac_aleatoria_ultima_consulta_dns`) and the newer query
+  counts; Fede is unavailable unless both answer. **Irupé's always randomizes
+  its MAC** (a new one per network), so it's found by hostname only. Renaming a
+  phone breaks its hostname query. Pi-hole's login is off, so the API needs no
+  password.
 - **The VPN left on at home counts too.** A tunnel up at home sends the
   phone's DNS through the wg-easy pod, so Pi-hole stops seeing it. The `rest`
   sensor `sensor.celu_*_ultimo_handshake_en_casa` reads wg-easy's metrics

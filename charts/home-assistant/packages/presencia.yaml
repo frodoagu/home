@@ -13,11 +13,13 @@
 #                                the presence simulation and the AC schedules.
 # See docs/home-assistant.md#presence.
 #
-# Fede's phone is found by its reserved IP (charts/pihole/values.yaml
-# `celu-fede`), which holds while it joins with its device MAC. Irupé's
-# randomizes its MAC, so it's found by the hostname it sends over DHCP. Pi-hole's
-# login is off, so the API needs no password; HA and Pi-hole are both
-# hostNetwork on the Pi.
+# Fede's phone is found two ways, and the newer query wins: by its reserved IP
+# (charts/pihole/values.yaml `celu-fede`) while it joins with its device MAC,
+# and by the hostname it sends over DHCP on any SSID where it still randomizes
+# its MAC (Android keeps that setting per SSID; the reservation's name replaces
+# the hostname, so neither query alone sees both). Irupé's always randomizes,
+# so it's found by hostname only. Pi-hole's login is off, so the API needs no
+# password; HA and Pi-hole are both hostNetwork on the Pi.
 #
 # A phone whose VPN tunnel stays on at home sends its DNS through the wg-easy
 # pod, so Pi-hole stops seeing it. Its tunnel's last handshake counts as a
@@ -42,6 +44,15 @@ rest:
         value_template: &ultima >-
           {%- set q = value_json.queries | default([]) %}
           {{- ((q[0].time if q else 0) | as_datetime).isoformat() }}
+  - resource: http://192.168.0.100:8080/api/queries?client_name=motorola-edge-70.lan&length=1
+    scan_interval: 60
+    timeout: 10
+    sensor:
+      - name: Celu Fede (MAC aleatoria) - última consulta DNS
+        unique_id: celu_fede_mac_aleatoria_ultima_consulta_dns
+        device_class: timestamp
+        icon: mdi:cellphone-wireless
+        value_template: *ultima
   - resource: http://192.168.0.100:8080/api/queries?client_name=S22-de-Irupe.lan&length=1
     scan_interval: 60
     timeout: 10
@@ -115,15 +126,19 @@ template:
         default_entity_id: binary_sensor.fede_en_casa
         device_class: presence
         state: >-
-          {%- set dns = states('sensor.celu_fede_ultima_consulta_dns') | as_datetime(none) %}
-          {%- set wg = states('sensor.celu_fede_ultimo_handshake_en_casa') | as_datetime(none) %}
-          {%- set huella = states('sensor.fede_ultima_huella_puerta') | as_datetime(none) %}
-          {%- set t = [dns, wg, huella] | reject('none') | max if dns or wg or huella else none %}
+          {%- set t = ['sensor.celu_fede_ultima_consulta_dns',
+                       'sensor.celu_fede_mac_aleatoria_ultima_consulta_dns',
+                       'sensor.celu_fede_ultimo_handshake_en_casa',
+                       'sensor.fede_ultima_huella_puerta']
+                      | map('states') | map('as_datetime', none) | reject('none') | list %}
+          {%- set t = t | max if t else none %}
           {%- set bateria = states('sensor.motorola_edge_70_battery_level') | float(100) %}
           {%- set de_noche = t is not none and (t | as_local).hour < 8 %}
           {%- set tope = 45 if de_noche or bateria < 16 else 30 %}
           {{- bateria < 5 or t is not none and now() - t < timedelta(minutes=tope) }}
-        availability: "{{ has_value('sensor.celu_fede_ultima_consulta_dns') }}"
+        availability: >-
+          {{ has_value('sensor.celu_fede_ultima_consulta_dns')
+             and has_value('sensor.celu_fede_mac_aleatoria_ultima_consulta_dns') }}
 
       - name: Irupé en casa
         unique_id: irupe_en_casa
