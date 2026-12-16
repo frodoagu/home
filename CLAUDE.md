@@ -631,7 +631,10 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   this robot, and rooms are looked up by their Mi Home name
   (unnamed ones all read `""`). Whole-house vs room = `vacuum.sweep_type` 1 vs 3.
   The package's `xiaomi_miot: translations` must leave `vacuum.status` alone: the
-  integration matches the English status text to set the vacuum's state. The
+  integration matches the English status text to set the vacuum's state. Keep
+  its `exclude_state_attributes: [updated_at]`: without it the hidden
+  `button.aspiradora_info` (every property, ~9 KB) is a new recorder row every
+  ~5 s poll, most of the database. The
   kids' room (stairs without a railing) must stay off the robot's map. See
   docs/home-assistant.md#robot-vacuum.
 - **home-assistant — the front-door lock is cloud-only, through Xiaomi Home.**

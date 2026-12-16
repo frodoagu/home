@@ -1343,6 +1343,18 @@ adds:
   `device_customizes` drops 10.3 from the poll. The totals were seeded by hand
   on 2026-12-04 (23 cleans, 408.8 m², 527 min: the record's last 8 plus 15
   rebuilt from HA's history); a fresh PVC starts them from 0.
+- **The Info button stays out of the recorder's way.** Xiaomi Miot's
+  `button.aspiradora_info` (hidden, nothing reads it) holds every property of
+  the robot as attributes, ~9 KB, plus `updated_at`, the last poll's time. Its
+  check for unchanged attributes never matches (it keeps an `info: null` key
+  the fresh data lacks), so it rewrites the button on every poll, ~5 s. With
+  `updated_at` in the attributes each write was a state change and a new 9 KB
+  row: ~18,000 a day, top of *Entidades más activas* in Grafana, and 181,680 of
+  the recorder's 721,533 states (~1.6 GB of a 1.94 GB database) over the
+  10-day retention on 2026-12-16. The package's `exclude_state_attributes:
+  [updated_at]` (xiaomi_miot 1.1.6 reads it from the YAML block, for all its
+  entities) leaves the attributes equal between polls, so HA keeps the state
+  and only a real property change records a row.
 
 > Fresh-PVC recovery: install Xiaomi Miot from the Marketplace, restart, add it
 > as *host/token* with `aspiradora.lan` and the token, then rename the entities

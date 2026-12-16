@@ -769,6 +769,11 @@ xiaomi_miot:
   device_customizes:
     xiaomi.vacuum.ov71gl:
       exclude_miot_properties: clean_record
+  # button.aspiradora_info carries every property of the robot (~9 KB) plus
+  # `updated_at`, the last poll's time, and the integration rewrites it on
+  # every poll (~5 s). With `updated_at` gone the attributes only change with
+  # a property, so HA records nothing in between. Only that button has it.
+  exclude_state_attributes: [updated_at]
   translations:
     vacuum.sweep_mop_type:
       sweep: Aspirar
