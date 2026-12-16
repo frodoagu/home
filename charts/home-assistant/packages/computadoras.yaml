@@ -85,9 +85,9 @@ template:
         availability: "{{ has_value('sensor.think_ultima_consulta_dns') }}"
 
 # The kids leaving for their mother's is `chicos_en_casa` going off with no
-# night marked for tonight; the 13:50 departures in the middle of a block come
-# back at 18:00 and say nothing. The 10 min wait covers the sensors' 5 min lag,
-# so a PC shut down on the way out doesn't count.
+# night marked for tonight; in the school year the 13:50 departures in the
+# middle of a block come back at 18:00 and say nothing. The 10 min wait covers
+# the sensors' 5 min lag, so a PC shut down on the way out doesn't count.
 automation:
   - id: computadoras_chicos_prendidas
     alias: Computadoras - Los chicos dejaron una PC prendida

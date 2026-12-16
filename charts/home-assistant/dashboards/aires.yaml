@@ -47,6 +47,8 @@ views:
       entities:
       - entity: input_boolean.visitas
         name: Visitas
+      - entity: input_boolean.clases
+        name: Chicos con clases
       state_color: true
       grid_options:
         columns: 12

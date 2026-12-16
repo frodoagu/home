@@ -786,7 +786,7 @@ only a condition here: their coming home never starts a unit.
 Irupé's phone on Pi-hole) and [`binary_sensor.chicos_en_casa`](#kids-calendar)
 reads `off`. So it never cuts the ACs while Irupé minds the house, and it
 catches what she leaves on. The kids' unit is never in it: it only fires with
-them out, when that room may be someone else's. The kids leaving at 13:50
+them out, when that room may be someone else's. The kids leaving
 changes nothing, and an unavailable sensor turns nothing off. The off frame goes
 to all three whatever HA assumes; the push lists only the units HA had on.
 
@@ -930,8 +930,9 @@ all four feed the hours in Grafana.
 **Kids' PCs left on.** `computadoras_chicos_prendidas` sends a Telegram message
 when the kids leave for their mother's with PC Noah or PC Juli still on. Leaving
 is [`binary_sensor.chicos_en_casa`](#kids-calendar) going `on` → `off` while
-`binary_sensor.chicos_noche` is `off`: the 13:50 after the last marked night of
-a block. A 13:50 inside a block has the kids back at 18:00, so it sends nothing.
+`binary_sensor.chicos_noche` is `off`: the 15:00 (13:50 in the school year)
+after the last marked night of a block. During the school year the 13:50 inside a
+block has the kids back at 18:00, so it sends nothing.
 It checks 10 min after they leave, which covers the sensors' 5 min lag, so a PC
 shut down on the way out isn't reported. A PC that reads `unavailable` (Pi-hole
 down) counts as off.
@@ -2042,21 +2043,30 @@ changes: brightness is left as it was.
 [`packages/chicos.yaml`](../charts/home-assistant/packages/chicos.yaml) tells
 whether Fede's kids are home, from the **"Chicos"** Google calendar. A day with
 an event titled exactly "Chicos" (all-day blocks, often several days long) is a
-**night they sleep here**: they're home from **18:00** that day to **13:50** the
-next. So at any moment:
+**night they sleep here**. When the kids get home and when they leave depends on
+`input_boolean.clases` (*Chicos con clases*, next to *Visitas* in the
+[Aires dashboard](#the-aires-dashboard)):
 
-- before 13:50 they're home if **last night** was marked;
-- 13:50-18:00 they're out;
-- from 18:00 they're home if **tonight** is marked.
+| | Leave | Arrive |
+|---|---|---|
+| Holidays (`clases` off) | 15:00, the handover | 15:00 |
+| School year (`clases` on) | 13:50, to school | 18:00 |
 
-The first day of a block therefore starts at 18:00, and the day after its last
-day ends at 13:50.
+So at any moment:
+
+- before the leave time they're home if **last night** was marked;
+- between the two times (school year only) they're out;
+- from the arrive time they're home if **tonight** is marked.
+
+A block therefore runs from the arrive time on its first day to the leave time
+the day after its last; on holidays it has no gap in between.
 
 | Entity | Meaning |
 |---|---|
 | `calendar.chicos` | The calendar, a **Remote Calendar** config entry |
 | `binary_sensor.chicos_noche` | Tonight is marked; attribute `anoche`: last night was |
 | `input_boolean.visitas` | Override: while on, the kids count as home whatever the calendar says |
+| `input_boolean.clases` | School year: leave at 13:50 and arrive at 18:00 instead of the 15:00 handover |
 | `binary_sensor.chicos_en_casa` | The rule above, or `visitas` on; unavailable while `chicos_noche` has no value and `visitas` is off |
 
 - **The calendar is UI state, not git.** Remote Calendar is config-flow only:

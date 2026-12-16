@@ -485,7 +485,8 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   The kids'
   calendar (`packages/chicos.yaml`) is never a presence trigger (only the
   kids'-PCs Telegram alert fires on it); a marked day is a NIGHT
-  (home 18:00 that day → 13:50 the next), not a day. See
+  (home 15:00 that day → 15:00 the next, the handover; with
+  `input_boolean.clases` on, 18:00 → 13:50 around school), not a day. See
   docs/home-assistant.md#presence.
 - **home-assistant — the WiZ motion sensor only exists through a lamp, and only
   while the WiZ app switches it.** The battery sensor has no Wi-Fi: it pairs to
