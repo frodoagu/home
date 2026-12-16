@@ -218,13 +218,13 @@ script:
                   {%- endif %}
     mode: parallel
 
-  # Turns kitchen and living back on as soon as the front door closes, only
-  # units still off and while someone is home. Those aires_puerta_abierta
-  # switched off (with `temperatura`) come back as they were, whatever the
-  # living reads: a unit that was running kept it inside the band. Those a
-  # schedule left waiting (aires_prender `al_cerrar`) get their usual setpoint,
-  # not 01:00-07:00 and while the living asks for it with the arrival's band:
-  # heat below 19 °C, cool above 25. Gives up after 4 h, or when HA restarts.
+  # Turns kitchen and living back on as soon as the front door closes: those
+  # aires_puerta_abierta switched off (with `temperatura`: as they were) and
+  # those a schedule left waiting (aires_prender `al_cerrar`: their usual
+  # setpoint). Only units still off. The one thing that holds a unit back is
+  # cool with it as cool or cooler outside than in the living, the
+  # comparison aires_apagar_frio_afuera_fresco makes; without both readings it
+  # goes on. Gives up after 4 h, or when HA restarts.
   aires_volver_al_cerrar:
     alias: Aires - Prender al cerrar la puerta
     icon: mdi:door-closed
@@ -239,19 +239,20 @@ script:
         timeout: "04:00:00"
         continue_on_timeout: false
       - variables:
-          living: "{{ states('sensor.atc_29a8_temperatura') | float(none) }}"
+          exterior: "{{ states('sensor.temperatura_exterior') }}"
+          living: "{{ states('sensor.atc_29a8_temperatura') }}"
+          fresco_afuera: >-
+            {{ exterior | is_number and living | is_number
+               and exterior | float <= living | float }}
           prender: >-
             {%- set ns = namespace(p=[]) %}
             {%- for p in planes if is_state(p.aire, 'off')
-                  and (p.temperatura is defined
-                       or not 1 <= now().hour < 7
-                          and (p.modo not in ['heat', 'cool']
-                               or living is number and (living < 19 if p.modo == 'heat' else living > 25))) %}
+                  and not (p.modo == 'cool' and fresco_afuera) %}
               {%- set ns.p = ns.p + [p] %}
             {%- endfor %}
             {{- ns.p }}
       - condition: template
-        value_template: "{{ prender | count > 0 and is_state('binary_sensor.casa_ocupada', 'on') }}"
+        value_template: "{{ prender | count > 0 }}"
       - repeat:
           for_each: "{{ prender }}"
           sequence:
@@ -1147,7 +1148,8 @@ automation:
     description: >-
       Si la puerta principal queda abierta 5 minutos con el aire de la cocina o
       el del living prendido, los apaga. Cuando se cierra la puerta los
-      vuelve a prender como estaban, si sigue habiendo alguien en casa.
+      vuelve a prender como estaban; el frío, solo si afuera hace más calor
+      que en el living.
     trigger:
       - platform: template
         value_template: >-
@@ -1180,7 +1182,8 @@ automation:
             La puerta principal está abierta hace 5 minutos: apagué
             {{ planes | map(attribute='aire') | map('state_attr', 'friendly_name')
             | map('replace', 'Aire ', '') | map('lower') | join(' y ') }}.
-            Cuando la cierres los vuelvo a prender.
+            Cuando la cierres los vuelvo a prender (el frío, si afuera hace más
+            calor que adentro).
           extras: *aires_push
     mode: single
 
