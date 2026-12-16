@@ -364,6 +364,7 @@ automation:
       Wi-Fi) durante 15 minutos, entre las 8 y las 21, limpia toda la casa: aspira
       y trapea cada tantos días (el número del panel) y los otros solo aspira.
       Una vez por día, y solo si alguien estuvo en casa desde la última limpieza.
+      Con la puerta principal abierta espera a que la cierren.
     trigger:
       - platform: state
         entity_id: binary_sensor.casa_ocupada
@@ -376,11 +377,19 @@ automation:
         entity_id: vacuum.aspiradora
         to: docked
         for: "00:05:00"
+      # It could roll out the front door.
+      - platform: state
+        entity_id: binary_sensor.puerta_principal
+        to: "off"
+        for: "00:05:00"
     condition:
       - condition: state
         entity_id: binary_sensor.casa_ocupada
         state: "off"
         for: "00:15:00"
+      - condition: state
+        entity_id: binary_sensor.puerta_principal
+        state: "off"
       - condition: time
         after: "08:00:00"
         before: "21:00:00"

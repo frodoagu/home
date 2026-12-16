@@ -147,7 +147,9 @@ script:
   # Turns `aires` on at their setpoint for `modo` (heat/cool/dry; the seasonal one
   # by default). One call per unit: the bedroom's heat setpoint differs. With
   # `mantener`, a unit already in `modo` keeps its own setpoint (re-sent). `frio`
-  # replaces the cool setpoint for every unit of the call.
+  # replaces the cool setpoint for every unit of the call. With `al_cerrar` and the
+  # front door open, kitchen and living wait for it to close
+  # (aires_volver_al_cerrar) and the rest go on now.
   aires_prender:
     alias: Aires - Prender a su temperatura
     icon: mdi:air-conditioner
@@ -174,14 +176,32 @@ script:
           number:
             min: 16
             max: 30
+      al_cerrar:
+        description: Con la puerta principal abierta, cocina y living esperan a que se cierre.
+        selector:
+          boolean:
     sequence:
       - variables:
           modo: >-
             {{ modo if modo is defined and modo in ['heat', 'cool', 'dry']
                else 'cool' if is_state('sensor.aires_modo_estacional', 'cool') else 'heat' }}
           lista: "{{ [aires] if aires is string else aires }}"
+          esperan: >-
+            {{ lista | select('in', ['climate.aire_cocina', 'climate.aire_living']) | list
+               if al_cerrar | default(false) and is_state('binary_sensor.puerta_principal', 'on') else [] }}
+      - if: "{{ esperan | count > 0 }}"
+        then:
+          - action: script.turn_on
+            target:
+              entity_id: script.aires_volver_al_cerrar
+            data:
+              variables:
+                planes: >-
+                  {%- set ns = namespace(p=[]) %}
+                  {%- for a in esperan %}{% set ns.p = ns.p + [{'aire': a, 'modo': modo}] %}{% endfor %}
+                  {{- ns.p }}
       - repeat:
-          for_each: "{{ lista }}"
+          for_each: "{{ lista | reject('in', esperan) | list }}"
           sequence:
             - action: climate.set_temperature
               continue_on_error: true
@@ -196,6 +216,73 @@ script:
                   {%- else %}
                   {{- (frio | default(25)) if modo == 'cool' else 24 if modo == 'dry' else 20 if repeat.item == 'climate.aire_dormitorio' else 21 }}
                   {%- endif %}
+    mode: parallel
+
+  # Turns kitchen and living back on once the front door has been shut 5 min:
+  # those aires_puerta_abierta switched off (with `temperatura`: as they were)
+  # and those a schedule left waiting (aires_prender `al_cerrar`: their usual
+  # setpoint). Only units still off, while someone is home, not 01:00-07:00, and
+  # while the living asks for it with the arrival's band: heat below 19 °C, cool
+  # above 25. Gives up after 4 h, or when HA restarts.
+  aires_volver_al_cerrar:
+    alias: Aires - Prender al cerrar la puerta
+    icon: mdi:door-closed
+    fields:
+      planes:
+        description: "Lista de {aire, modo, temperatura (opcional)}."
+        required: true
+        selector:
+          object:
+    sequence:
+      - wait_template: >-
+          {{ is_state('binary_sensor.puerta_principal', 'off')
+             and now() - states.binary_sensor.puerta_principal.last_changed > timedelta(minutes=5) }}
+        timeout: "04:00:00"
+        continue_on_timeout: false
+      - variables:
+          living: "{{ states('sensor.atc_29a8_temperatura') | float(none) }}"
+          prender: >-
+            {%- set ns = namespace(p=[]) %}
+            {%- for p in planes if is_state(p.aire, 'off')
+                  and (p.modo not in ['heat', 'cool']
+                       or living is number and (living < 19 if p.modo == 'heat' else living > 25)) %}
+              {%- set ns.p = ns.p + [p] %}
+            {%- endfor %}
+            {{- ns.p }}
+      - condition: template
+        value_template: >-
+          {{ prender | count > 0 and is_state('binary_sensor.casa_ocupada', 'on')
+             and not 1 <= now().hour < 7 }}
+      - repeat:
+          for_each: "{{ prender }}"
+          sequence:
+            - if: "{{ repeat.item.temperatura is defined }}"
+              then:
+                - action: climate.set_temperature
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ repeat.item.aire }}"
+                  data:
+                    hvac_mode: "{{ repeat.item.modo }}"
+                    temperature: "{{ repeat.item.temperatura }}"
+              else:
+                - action: script.aires_prender
+                  data:
+                    aires: ["{{ repeat.item.aire }}"]
+                    modo: "{{ repeat.item.modo }}"
+      - action: script.avisar_celu
+        data:
+          titulo: Aires
+          mensaje: >-
+            {% set modos = {'heat': 'calor', 'cool': 'frío', 'dry': 'seco',
+                            'fan_only': 'ventilador', 'heat_cool': 'auto'} %}
+            Cerraste la puerta principal: prendí
+            {% for p in prender %}{{ state_attr(p.aire, 'friendly_name') | replace('Aire ', '') | lower }}
+            en {{ modos.get(p.modo, p.modo) }} {{ '%g' | format(state_attr(p.aire, 'temperature') | float(0)) }} °C{{ ', ' if not loop.last }}{% endfor %}.
+          extras: &aires_push
+            channel: Aires
+            notification_icon: mdi:air-conditioner
+            tag: aires
     mode: parallel
 
   # Fede's bedroom (and the kids', while they're home) on at the seasonal
@@ -676,20 +763,21 @@ automation:
       - condition: template
         value_template: "{{ states('sensor.atc_29a8_temperatura') | float(99) <= 17 }}"
     action:
+      - variables:
+          puerta: "{{ is_state('binary_sensor.puerta_principal', 'on') }}"
       - action: script.aires_prender
         data:
           aires: [climate.aire_cocina, climate.aire_living]
           modo: heat
+          al_cerrar: true
       - action: script.avisar_celu
         data:
           titulo: Aires
           mensaje: >-
             El living está a {{ states('sensor.atc_29a8_temperatura') | float | round(1) }} °C:
-            prendí cocina y living en calor 21 °C.
-          extras: &aires_push
-            channel: Aires
-            notification_icon: mdi:air-conditioner
-            tag: aires
+            {{ 'la puerta principal está abierta, prendo cocina y living en calor cuando la cierres'
+               if puerta else 'prendí cocina y living en calor 21 °C' }}.
+          extras: *aires_push
     mode: single
 
   - id: aires_apagar_templado
@@ -842,18 +930,26 @@ automation:
                | select('is_state', 'off') | list }}
       - condition: template
         value_template: "{{ aires | count > 0 }}"
+      - variables:
+          esperan: >-
+            {{ aires | select('in', ['climate.aire_cocina', 'climate.aire_living']) | list
+               if is_state('binary_sensor.puerta_principal', 'on') else [] }}
+          ahora: "{{ aires | reject('in', esperan) | list }}"
       - action: script.aires_prender
         data:
           aires: "{{ aires }}"
           modo: cool
+          al_cerrar: true
       - action: script.avisar_celu
         data:
           titulo: Aires
           mensaje: >-
             Afuera hace {{ states('sensor.temperatura_exterior') }} °C y el living
             está a {{ states('sensor.atc_29a8_temperatura') | float | round(1) }} °C:
-            prendí {{ aires | map('state_attr', 'friendly_name') | map('replace', 'Aire ', '')
-            | map('lower') | join(', ') }} en frío 25 °C.
+            {% if ahora %}prendí {{ ahora | map('state_attr', 'friendly_name') | map('replace', 'Aire ', '')
+            | map('lower') | join(', ') }} en frío 25 °C{{ '. ' if esperan else '.' }}{% endif %}
+            {%- if esperan %}{{ 'Prendo ' if ahora else 'prendo ' }}{{ esperan | map('state_attr', 'friendly_name')
+            | map('replace', 'Aire ', '') | map('lower') | join(' y ') }} en frío cuando cierres la puerta principal.{% endif %}
           extras: *aires_push
     mode: single
 
@@ -1041,6 +1137,53 @@ automation:
                 No queda nadie en casa: apagué {{ prendidos | map('state_attr', 'friendly_name')
                 | map('replace', 'Aire ', '') | map('lower') | join(', ') }}.
               extras: *aires_push
+    mode: single
+
+  # The front door opens onto the kitchen. The template's `for` counts from when
+  # the door AND a unit were both on, whichever came last; the door sensor
+  # keeps its state through the lock's cloud flaps. Turning a unit back on with
+  # the door still open gets it switched off again 5 min later.
+  - id: aires_puerta_abierta
+    alias: Aires - Apagar con la puerta abierta
+    description: >-
+      Si la puerta principal queda abierta 5 minutos con el aire de la cocina o
+      el del living prendido, los apaga. Cuando la puerta queda cerrada 5
+      minutos los vuelve a prender como estaban, si hay alguien en casa y el
+      living todavía lo necesita (calor por debajo de 19 °C, frío por encima de 25).
+    trigger:
+      - platform: template
+        value_template: >-
+          {{ is_state('binary_sensor.puerta_principal', 'on')
+             and ['climate.aire_living', 'climate.aire_cocina']
+                 | reject('is_state', ['off', 'unavailable', 'unknown']) | list | count > 0 }}
+        for: "00:05:00"
+    action:
+      - variables:
+          planes: >-
+            {%- set ns = namespace(p=[]) %}
+            {%- for a in ['climate.aire_cocina', 'climate.aire_living']
+                  if states(a) not in ['off', 'unavailable', 'unknown'] %}
+              {%- set ns.p = ns.p + [{'aire': a, 'modo': states(a), 'temperatura': state_attr(a, 'temperature')}] %}
+            {%- endfor %}
+            {{- ns.p }}
+      - action: climate.turn_off
+        target:
+          entity_id: "{{ planes | map(attribute='aire') | list }}"
+      - action: script.turn_on
+        target:
+          entity_id: script.aires_volver_al_cerrar
+        data:
+          variables:
+            planes: "{{ planes }}"
+      - action: script.avisar_celu
+        data:
+          titulo: Aires
+          mensaje: >-
+            La puerta principal está abierta hace 5 minutos: apagué
+            {{ planes | map(attribute='aire') | map('state_attr', 'friendly_name')
+            | map('replace', 'Aire ', '') | map('lower') | join(' y ') }}.
+            Cuando la cierres los vuelvo a prender, si hace falta.
+          extras: *aires_push
     mode: single
 
   # Reports every change Fede makes by hand, at home or away. A script run

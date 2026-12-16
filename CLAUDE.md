@@ -651,7 +651,11 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   entity's state is its last event's time: consumers check it's fresh, since a
   restore or a return from `unavailable` shows the old one again. Remote
   lock/unlock can't go through the cloud (it rejects `ble-*`, the rest need a
-  `Secret`): it goes through Matter (next bullet). Only `Lock` is locked;
+  `Secret`): it goes through Matter (next bullet). The app and Google show one
+  template `lock.cerradura` (*Abierta* while the door is open, else the Matter
+  state); `lock.puerta_principal` and the door/bolt sensors behind it are
+  hidden in the registry. The door sensor is trigger-based so it holds through
+  the cloud's flaps; time a door `for:` on it, never on the raw entity. Only `Lock` is locked;
   `LockTongueProtruding` is the latch with the deadbolt back. See
   docs/home-assistant.md#front-door-lock.
 - **home-assistant — the Matter server listens on localhost only.**

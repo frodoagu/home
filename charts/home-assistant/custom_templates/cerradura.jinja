@@ -1,0 +1,11 @@
+{#- Who owns each key of the front-door lock (cerradura.yaml). Import with
+    {% from 'cerradura.jinja' import persona %}
+    `op` is the opening's Operation (7 fingerprint; 6, 10, 11 codes) and `key`
+    its Key ID; fingerprints and codes are numbered apart. Renders the name,
+    or nothing for a key not listed here. The fingerprints are matched to
+    arrivals on Pi-hole (2026-12-11 to 15), not yet confirmed one by one. -#}
+{%- macro persona(op, key) -%}
+{%- set huellas = {1: 'Fede', 2: 'Irupé', 3: 'Fede'} -%}
+{%- set claves = {} -%}
+{{- (huellas if op == 7 else claves).get(key | int(-1), '') -}}
+{%- endmacro -%}

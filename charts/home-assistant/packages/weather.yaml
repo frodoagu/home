@@ -1,5 +1,6 @@
 # HA package: outdoor temperature sensor derived from the `met` weather
-# integration (weather.forecast_casa, Rio Ceballos, Cordoba).
+# integration (weather.forecast_casa, Rio Ceballos, Cordoba), and a heads-up
+# for rain, a storm or strong wind in the next 2 hours.
 #
 # Versioned config that HA merges via `homeassistant: packages:`. Rendered into
 # the {{ fullname }}-packages ConfigMap and mounted read-only at /config/packages.
@@ -20,3 +21,54 @@ template:
         unit_of_measurement: "°C"
         state: "{{ state_attr('weather.forecast_casa', 'temperature') }}"
         availability: "{{ states('weather.forecast_casa') not in ['unavailable', 'unknown'] }}"
+
+  # On when met.no's hourly forecast has a storm, 1 mm of rain or more, or a
+  # 35 km/h wind (sustained, met.no gives no gusts) in this hour or the next two.
+  # `aviso` finishes a sentence about the first such hour (cerradura.yaml warns
+  # with it while the front door is open). A failed forecast call reads as off.
+  - trigger:
+      - platform: time_pattern
+        minutes: "/15"
+      - platform: homeassistant
+        event: start
+    action:
+      - action: weather.get_forecasts
+        continue_on_error: true
+        target:
+          entity_id: weather.forecast_casa
+        data:
+          type: hourly
+        response_variable: pronostico
+    variables:
+      malas: >-
+        {%- set f = pronostico['weather.forecast_casa'].forecast
+                    if pronostico is defined and pronostico
+                       and 'weather.forecast_casa' in pronostico else [] %}
+        {%- set ns = namespace(malas=[]) %}
+        {%- for h in f %}
+          {%- set t = as_datetime(h.datetime) %}
+          {%- set que = 'tormenta' if h.condition in ['lightning', 'lightning-rainy', 'hail']
+                   else 'lluvia' if h.precipitation | float(0) >= 1 or h.condition == 'pouring'
+                   else 'viento' if h.wind_speed | float(0) >= 35 else '' %}
+          {%- if que and now() - timedelta(hours=1) < t <= now() + timedelta(hours=2) %}
+            {%- set ns.malas = ns.malas + [{'que': que, 'hora': (t | as_local).isoformat(), 'mm': h.precipitation,
+                                            'viento': h.wind_speed}] %}
+          {%- endif %}
+        {%- endfor %}
+        {{- ns.malas }}
+    binary_sensor:
+      - name: Mal tiempo cerca
+        unique_id: mal_tiempo_cerca
+        default_entity_id: binary_sensor.mal_tiempo_cerca
+        icon: mdi:weather-lightning-rainy
+        state: "{{ malas | count > 0 }}"
+        attributes:
+          aviso: >-
+            {%- if malas %}
+              {%- set m = malas[0] %}
+              {%- set t = as_datetime(m.hora) %}
+              {%- set hora = 'ahora' if t <= now() else 'a las ' ~ t.hour ~ ' h' %}
+              {{- {'tormenta': 'se viene tormenta ' ~ hora,
+                   'lluvia': 'se viene lluvia ' ~ hora ~ ' (' ~ '%g' | format(m.mm | float) ~ ' mm)',
+                   'viento': 'se viene viento de ' ~ m.viento | round | int ~ ' km/h ' ~ hora}[m.que] }}
+            {%- endif %}

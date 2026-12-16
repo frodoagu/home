@@ -790,6 +790,27 @@ them out, when that room may be someone else's. The kids leaving at 13:50
 changes nothing, and an unavailable sensor turns nothing off. The off frame goes
 to all three whatever HA assumes; the push lists only the units HA had on.
 
+### Front door open
+
+The front door opens onto the kitchen. `aires_puerta_abierta` turns the
+**kitchen and living units off once the door has been open 5 min** with
+either of them on, whichever came first, and pushes it. Turning one back on
+with the door still open gets it switched off again 5 min later.
+
+They come back through `script.aires_volver_al_cerrar` once the door has been
+**shut for 5 min**, as they were (mode and setpoint), but only units still
+off, while someone is home, not 01:00-07:00, and while the living asks for it
+with the arrival's band: heat below 19 °C, cool above 25 (dry and fan always).
+It gives up after 4 h; an HA restart in between loses it.
+
+The schedules wait for the door too: `aires_calor_manana` and
+`aires_frio_dia_caluroso` call `aires_prender` with `al_cerrar`, which hands
+kitchen and living to the same script while the door is open and turns the rest
+on now. Buttons and the arrival don't wait.
+
+The door is `binary_sensor.puerta_principal`, the lock's cloud sensor made to
+hold its state through the cloud's flaps ([Front door lock](#front-door-lock)).
+
 ### Display off at night
 
 `aires_display_noche` darkens the display of every unit HA assumes is on
@@ -1259,7 +1280,8 @@ adds:
   only when somebody was home since the last whole-house clean
   (`input_boolean.aspiradora_pendiente`), so a long trip cleans once. The window
   is not cosmetic: both phones can read "away" overnight (see
-  [Presence](#presence)). `input_boolean.aspiradora_automatica` turns it off; a
+  [Presence](#presence)). With the front door open it waits for the door to be
+  shut 5 min, so the robot can't roll out. `input_boolean.aspiradora_automatica` turns it off; a
   paused presence simulation (somebody home that the phones don't show) holds
   it too. A clean counts as whole-house when the robot's sweep type reads 1
   (Global) 30 s in; a room clean reads 3 (Area) and touches neither the flag nor
@@ -1428,25 +1450,53 @@ on Mi Home alone.
 [`packages/cerradura.yaml`](../charts/home-assistant/packages/cerradura.yaml)
 adds:
 
-- `binary_sensor.puerta_principal` (door, from the lock's own door sensor) and
-  `binary_sensor.puerta_principal_pestillo` (`lock` class: `on` = unlocked; only
-  `Lock` counts as locked, `LockTongueProtruding` is the latch out with the
-  deadbolt back).
+- **`lock.cerradura` ("Cerradura"), the one entity the app and Google show.**
+  A template lock: *Abierta* while the door is open, otherwise the Matter lock's
+  state; lock and unlock go to `lock.puerta_principal`, and locking with the
+  door open fails with an error, because the bolt would stick out and the door
+  wouldn't shut. The entities behind it are hidden in the entity registry
+  (UI state, not git): `lock.puerta_principal`, the door and the bolt sensors.
+  So the Security panel shows one tile, and Google, which skips hidden
+  entities, controls the template lock. Automations read the hidden ones.
+  Both lock devices and these entities are in the area *Cocina*.
+- `binary_sensor.puerta_principal` (door, from the lock's own door sensor).
+  It's **trigger-based**: it changes only on `Open`/`Close`, so it keeps its
+  state while the cloud entity flaps to `unavailable`, and a `for:` on it
+  isn't reset every few minutes. `binary_sensor.puerta_principal_pestillo`
+  (`lock` class: `on` = unlocked; only `Lock` counts as locked,
+  `LockTongueProtruding` is the latch out with the deadbolt back) feeds Grafana.
 - **Telegram alerts**: the lock's alarms (wrong fingerprint or code several
   times, the duress fingerprint, door left open or unlocked (23:00-07:00
   only), keypad forced),
   the motor failing to lock or unlock, a reported fault, and the outside keypad
-  coming unpaired. At 23:30, and 15 min after an unlock between 23:30 and 06:00,
-  a message if the door is still unlocked. Low batteries (under 20 % for an
-  hour) and two hours without the cloud are in `salud.yaml`.
+  coming unpaired. Low batteries (under 20 % for an hour) and two hours without
+  the cloud are in `salud.yaml`.
+- **It locks itself** through `script.cerradura_trabar` (Matter, then a
+  Telegram message saying whether the bolt went; with the door open it only
+  reports): at **01:30**, when the evening lamps go off, and 15 min after an
+  unlock between 01:30 and 06:00 (`cerradura_sin_trabar_de_noche`); and when
+  the house empties (`cerradura_casa_vacia`: `casa_ocupada` `on` → `off` with
+  the kids out, so 30-90 min after the last phone leaves).
+- **Door-open nudges** on Telegram: rain, a storm or a 35 km/h wind due within
+  2 h while the door is open (`binary_sensor.mal_tiempo_cerca` in `weather.yaml`,
+  from met.no's hourly forecast; one message every 2 h at most), and the door
+  still open half an hour after sunset with someone home.
+- **Who came in** (`cerradura_quien_entro`): an opening from the keypad
+  (fingerprint or code) by anyone but Fede, with the method and Key ID. Who
+  owns each key is in
+  [`custom_templates/cerradura.jinja`](../charts/home-assistant/custom_templates/cerradura.jinja);
+  fingerprints and codes are numbered apart. The fingerprints there were matched
+  to Pi-hole arrivals, not tested one by one, so the message carries the Key ID
+  to catch a wrong one.
+- The kitchen and living ACs switch off with the door open: see
+  [Front door open](#front-door-open).
 - `sensor.cerradura_operaciones`, a running count for Grafana: the total, and
   one attribute per way of opening (`abrio_huella`, `_clave`, `_app`, `_mano`,
   `_emergencia`) and locking (`trabo_mano`, `_teclado`, `_app`, `_sola`), plus
   `fallas` and `alarmas`.
 - `sensor.puerta_principal_veces_abierta`, how many times the door was opened,
   locked or not, for Grafana. Two openings in three last under a minute, under
-  the 1-min scrape, so HA counts them itself. The last known state rides in the
-  `puerta` attribute, so a flap through `unavailable` isn't an opening.
+  the 1-min scrape, so HA counts them itself.
 
 An event entity's state is the time of its last event. The lock's entities flap
 to `unavailable` every few minutes and come back showing that event again, as a
@@ -1678,7 +1728,7 @@ tells who is home from the phones' DNS traffic on Pi-hole, not from GPS:
 |---|---|---|---|---|
 | `binary_sensor.fede_en_casa` | Fede's | IP `192.168.0.80` (`client_ip`) | 30 min; 45 if that query was 00:00-08:00 or the battery is 5-15 %; never at 0-4 % | **The only presence that triggers anything**: AC arrival, evening lamps |
 | `binary_sensor.irupe_en_casa` | Irupé's | DHCP hostname `S22-de-Irupe.lan` (`client_name`) | 90 min | Only through `casa_ocupada` |
-| `binary_sensor.casa_ocupada` | either | — | — | "Somebody home": presence simulation, AC schedules, empty-house AC off |
+| `binary_sensor.casa_ocupada` | either | — | — | "Somebody home": presence simulation, AC schedules, empty-house AC off and front-door lock |
 
 Pi-hole is the LAN's DNS server, so a phone on the home Wi-Fi keeps querying it,
 asleep or not, and a phone away never does. One `rest` sensor per phone polls

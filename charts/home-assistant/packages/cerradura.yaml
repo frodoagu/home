@@ -17,15 +17,52 @@
 #   lock:  2 by hand, 17 keypad button, 3/1/5 app, Matter, one-click,
 #          18/19 by itself (auto-lock, door closed)
 #   fail:  20 couldn't unlock, 21 couldn't lock
+#
+# The app shows the door as ONE entity, `lock.cerradura`: Abierta while the door
+# is open, otherwise the Matter lock's state. The entities behind it (the Matter
+# `lock.puerta_principal`, the door and bolt sensors) are hidden in the entity
+# registry, so the Security panel and Google list only the combined lock. They
+# are still what automations read.
 template:
-  - binary_sensor:
+  # Trigger-based, so it keeps its last state while the cloud entity flaps to
+  # unavailable, and a `for:` on it survives the flaps.
+  - trigger:
+      - platform: state
+        entity_id: sensor.cerradura_puerta
+        to:
+          - Open
+          - Close
+    binary_sensor:
       - name: Puerta principal
         unique_id: puerta_principal
         default_entity_id: binary_sensor.puerta_principal
         device_class: door
-        state: "{{ is_state('sensor.cerradura_puerta', 'Open') }}"
-        availability: "{{ states('sensor.cerradura_puerta') in ['Open', 'Close'] }}"
+        state: "{{ trigger.to_state.state == 'Open' }}"
 
+  - lock:
+      - name: Cerradura
+        unique_id: cerradura
+        default_entity_id: lock.cerradura
+        state: >-
+          {{ 'open' if is_state('binary_sensor.puerta_principal', 'on')
+             else states('lock.puerta_principal') }}
+        availability: >-
+          {{ is_state('binary_sensor.puerta_principal', 'on') or has_value('lock.puerta_principal') }}
+        # The bolt thrown with the door open sticks out and the door won't shut.
+        lock:
+          - if: "{{ is_state('binary_sensor.puerta_principal', 'on') }}"
+            then:
+              - stop: La puerta está abierta.
+                error: true
+          - action: lock.lock
+            target:
+              entity_id: lock.puerta_principal
+        unlock:
+          - action: lock.unlock
+            target:
+              entity_id: lock.puerta_principal
+
+  - binary_sensor:
       # device_class lock: on = unlocked. Only Lock is locked: LockTongueProtruding
       # is the latch out with the deadbolt back (door shut, not locked).
       - name: Pestillo de la puerta principal
@@ -79,26 +116,53 @@ template:
           alarmas: "{{ this.attributes.alarmas | default(0) | int + alarma | int }}"
 
   # Times the door was opened, for Grafana: most stay open under a minute, so the
-  # door's 1-min scrape can't count them. `puerta` keeps the last known state,
-  # so a flap through unavailable isn't an opening and an opening during one
-  # still counts.
+  # door's 1-min scrape can't count them.
   - trigger:
       - platform: state
         entity_id: binary_sensor.puerta_principal
-        to:
-          - "on"
-          - "off"
+        from: "off"
+        to: "on"
     sensor:
       - name: Puerta principal veces abierta
         unique_id: puerta_principal_veces_abierta
         default_entity_id: sensor.puerta_principal_veces_abierta
         icon: mdi:door-open
         state_class: total_increasing
-        state: >-
-          {{ this.state | int(0)
-             + (trigger.to_state.state == 'on' and this.attributes.get('puerta') == 'off') | int }}
-        attributes:
-          puerta: "{{ trigger.to_state.state }}"
+        state: "{{ this.state | int(0) + 1 }}"
+
+script:
+  # Throws the bolt over Matter and reports on Telegram, starting with `motivo`.
+  # With the door open it only reports.
+  cerradura_trabar:
+    alias: Cerradura - Trabar y avisar
+    icon: mdi:lock
+    fields:
+      motivo:
+        description: Por qué se traba; abre el aviso.
+        required: true
+        selector:
+          text:
+    sequence:
+      - if: "{{ is_state('binary_sensor.puerta_principal', 'on') }}"
+        then:
+          - action: script.avisar_telegram
+            data:
+              mensaje: "{{ motivo }} y la puerta principal quedó abierta."
+          - stop: Puerta abierta.
+      - condition: template
+        value_template: "{{ not is_state('lock.puerta_principal', 'locked') }}"
+      - action: lock.lock
+        continue_on_error: true
+        target:
+          entity_id: lock.puerta_principal
+      - wait_template: "{{ is_state('lock.puerta_principal', 'locked') }}"
+        timeout: "00:01:00"
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            {{ motivo }}: {{ 'trabé la puerta principal.' if wait.completed
+               else 'no pude trabar la puerta principal (' ~ states('lock.puerta_principal') ~ ').' }}
+    mode: queued
 
 automation:
   - id: cerradura_alarma
@@ -184,29 +248,143 @@ automation:
     mode: queued
 
   - id: cerradura_sin_trabar_de_noche
-    alias: Cerradura - Sin trabar de noche
+    alias: Cerradura - Trabar de noche
     description: >-
-      A las 23:30, y si alguien la destraba de 23:30 a 6, a los 15 minutos:
-      avisa por Telegram si la puerta principal sigue sin trabar.
+      A la 01:30 (cuando se apagan las lámparas), y si alguien la destraba
+      entre la 01:30 y las 6, a los 15 minutos: traba la puerta principal y
+      avisa por Telegram. Si está abierta, solo avisa.
     trigger:
       - platform: time
-        at: "23:30:00"
-      # Not from a template sensor that's just been created (HA start, reload).
+        at: "01:30:00"
       - platform: state
-        entity_id: binary_sensor.puerta_principal_pestillo
-        from: "off"
-        to: "on"
+        entity_id: lock.puerta_principal
+        from: locked
+        to: unlocked
         for: "00:15:00"
     condition:
       - condition: time
-        after: "23:29:00"
+        after: "01:29:00"
         before: "06:00:00"
+    action:
+      - action: script.cerradura_trabar
+        data:
+          motivo: >-
+            {{ 'Es la 1:30' if trigger.platform == 'time'
+               else 'Hace 15 minutos que la destrabaron' }}
+    mode: single
+
+  # casa_ocupada goes off 30-90 min after the last phone leaves (presencia.yaml).
+  # The kids must read `off`, as in aires_se_van.
+  - id: cerradura_casa_vacia
+    alias: Cerradura - Trabar cuando queda la casa vacía
+    description: >-
+      Cuando no queda nadie en casa (ni el celular de Fede ni el de Irupé en
+      Pi-hole) y los chicos no están según el calendario, traba la puerta
+      principal y avisa por Telegram. Si quedó abierta, solo avisa.
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.casa_ocupada
+        from: "on"
+        to: "off"
+    condition:
       - condition: state
-        entity_id: binary_sensor.puerta_principal_pestillo
+        entity_id: binary_sensor.chicos_en_casa
+        state: "off"
+    action:
+      - action: script.cerradura_trabar
+        data:
+          motivo: No queda nadie en casa
+    mode: single
+
+  # binary_sensor.mal_tiempo_cerca (weather.yaml) looks 2 h ahead. At most one
+  # message every 2 h: the forecast comes and goes as met.no revises it.
+  - id: cerradura_abierta_mal_tiempo
+    alias: Cerradura - Puerta abierta y se viene mal tiempo
+    description: >-
+      Si la puerta principal está abierta y el pronóstico trae lluvia, tormenta
+      o viento fuerte en las próximas 2 horas, avisa por Telegram para cerrarla.
+      Como mucho un aviso cada 2 horas.
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.mal_tiempo_cerca
+        from: "off"
+        to: "on"
+      - platform: state
+        entity_id: binary_sensor.puerta_principal
+        from: "off"
+        to: "on"
+        for: "00:05:00"
+    condition:
+      - condition: state
+        entity_id:
+          - binary_sensor.puerta_principal
+          - binary_sensor.mal_tiempo_cerca
+        state: "on"
+      - condition: template
+        value_template: >-
+          {{ this.attributes.last_triggered is none
+             or now() - this.attributes.last_triggered > timedelta(hours=2) }}
+    action:
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            {% set a = state_attr('binary_sensor.mal_tiempo_cerca', 'aviso') %}
+            Puerta principal: está abierta y {{ a }}.
+    mode: single
+
+  - id: cerradura_abierta_atardecer
+    alias: Cerradura - Puerta abierta al atardecer
+    description: >-
+      Media hora después de la puesta del sol, si la puerta principal sigue
+      abierta y hay alguien en casa, avisa por Telegram (afuera refresca y
+      entran los mosquitos).
+    trigger:
+      - platform: sun
+        event: sunset
+        offset: "00:30:00"
+    condition:
+      - condition: state
+        entity_id:
+          - binary_sensor.puerta_principal
+          - binary_sensor.casa_ocupada
         state: "on"
     action:
       - action: script.avisar_telegram
         data:
           mensaje: >-
-            Puerta principal: está sin trabar{{ ' y abierta' if is_state('binary_sensor.puerta_principal', 'on') }}.
+            Puerta principal: sigue abierta y ya bajó el sol (afuera
+            {{ states('sensor.temperatura_exterior') }} °C).
     mode: single
+
+  # Openings from outside (keypad: fingerprint or code). Who each key is lives
+  # in custom_templates/cerradura.jinja; Fede's own aren't reported.
+  - id: cerradura_quien_entro
+    alias: Cerradura - Quién entró
+    description: >-
+      Avisa por Telegram cada vez que alguien que no es Fede abre la puerta
+      principal desde afuera, con su huella o una clave.
+    trigger:
+      - platform: state
+        entity_id: event.cerradura_aperturas
+        not_from: *sin_dato
+        not_to: *sin_dato
+    condition:
+      - condition: template
+        value_template: *fresco
+      - condition: template
+        value_template: >-
+          {% from 'cerradura.jinja' import persona %}
+          {% set op = trigger.to_state.attributes.get('Operation') %}
+          {{ op in [6, 7, 10, 11]
+             and persona(op, trigger.to_state.attributes.get('Key ID')) != 'Fede' }}
+    action:
+      - action: script.avisar_telegram
+        data:
+          mensaje: >-
+            {% from 'cerradura.jinja' import persona %}
+            {% set op = trigger.to_state.attributes.get('Operation') %}
+            {% set key = trigger.to_state.attributes.get('Key ID') %}
+            {% set metodo = {7: 'huella', 6: 'clave', 10: 'clave de un solo uso', 11: 'clave periódica'}[op] %}
+            {% set quien = persona(op, key) %}
+            🔑 {{ quien ~ ' entró' if quien else 'Abrieron desde afuera' }} ({{ metodo }} {{ key }}).
+    mode: queued
