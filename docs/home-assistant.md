@@ -797,8 +797,8 @@ The front door opens onto the kitchen. `aires_puerta_abierta` turns the
 either of them on, whichever came first, and pushes it. Turning one back on
 with the door still open gets it switched off again 5 min later.
 
-They come back through `script.aires_volver_al_cerrar` once the door has been
-**shut for 5 min**, as they were (mode and setpoint), but only units still
+They come back through `script.aires_volver_al_cerrar` **as soon as the door
+closes**, as they were (mode and setpoint), but only units still
 off, while someone is home, not 01:00-07:00, and while the living asks for it
 with the arrival's band: heat below 19 °C, cool above 25 (dry and fan always).
 It gives up after 4 h; an HA restart in between loses it.

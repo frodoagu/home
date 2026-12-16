@@ -218,7 +218,7 @@ script:
                   {%- endif %}
     mode: parallel
 
-  # Turns kitchen and living back on once the front door has been shut 5 min:
+  # Turns kitchen and living back on as soon as the front door closes:
   # those aires_puerta_abierta switched off (with `temperatura`: as they were)
   # and those a schedule left waiting (aires_prender `al_cerrar`: their usual
   # setpoint). Only units still off, while someone is home, not 01:00-07:00, and
@@ -234,9 +234,7 @@ script:
         selector:
           object:
     sequence:
-      - wait_template: >-
-          {{ is_state('binary_sensor.puerta_principal', 'off')
-             and now() - states.binary_sensor.puerta_principal.last_changed > timedelta(minutes=5) }}
+      - wait_template: "{{ is_state('binary_sensor.puerta_principal', 'off') }}"
         timeout: "04:00:00"
         continue_on_timeout: false
       - variables:
@@ -1147,8 +1145,8 @@ automation:
     alias: Aires - Apagar con la puerta abierta
     description: >-
       Si la puerta principal queda abierta 5 minutos con el aire de la cocina o
-      el del living prendido, los apaga. Cuando la puerta queda cerrada 5
-      minutos los vuelve a prender como estaban, si hay alguien en casa y el
+      el del living prendido, los apaga. Cuando se cierra la puerta los
+      vuelve a prender como estaban, si hay alguien en casa y el
       living todavía lo necesita (calor por debajo de 19 °C, frío por encima de 25).
     trigger:
       - platform: template
