@@ -798,15 +798,18 @@ either of them on, whichever came first, and pushes it. Turning one back on
 with the door still open gets it switched off again 5 min later.
 
 They come back through `script.aires_volver_al_cerrar` **as soon as the door
-closes**, as they were (mode and setpoint), but only units still
-off, while someone is home, not 01:00-07:00, and while the living asks for it
-with the arrival's band: heat below 19 °C, cool above 25 (dry and fan always).
+closes**, as they were (mode and setpoint), only units still off and while
+someone is home, at any hour and whatever the living reads: a running unit is
+what keeps the living inside the arrival's band, so the band says nothing about
+whether it should come back.
 It gives up after 4 h; an HA restart in between loses it.
 
 The schedules wait for the door too: `aires_calor_manana` and
 `aires_frio_dia_caluroso` call `aires_prender` with `al_cerrar`, which hands
 kitchen and living to the same script while the door is open and turns the rest
-on now. Buttons and the arrival don't wait.
+on now. Those still check the arrival's band when the door closes (heat below
+19 °C, cool above 25, dry and fan always) and never turn on 01:00-07:00.
+Buttons and the arrival don't wait.
 
 The door is `binary_sensor.puerta_principal`, the lock's cloud sensor made to
 hold its state through the cloud's flaps ([Front door lock](#front-door-lock)).
