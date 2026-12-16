@@ -78,6 +78,28 @@ template:
           fallas: "{{ this.attributes.fallas | default(0) | int + (op in [20, 21]) | int }}"
           alarmas: "{{ this.attributes.alarmas | default(0) | int + alarma | int }}"
 
+  # Times the door was opened, for Grafana: most stay open under a minute, so the
+  # door's 1-min scrape can't count them. `puerta` keeps the last known state,
+  # so a flap through unavailable isn't an opening and an opening during one
+  # still counts.
+  - trigger:
+      - platform: state
+        entity_id: binary_sensor.puerta_principal
+        to:
+          - "on"
+          - "off"
+    sensor:
+      - name: Puerta principal veces abierta
+        unique_id: puerta_principal_veces_abierta
+        default_entity_id: sensor.puerta_principal_veces_abierta
+        icon: mdi:door-open
+        state_class: total_increasing
+        state: >-
+          {{ this.state | int(0)
+             + (trigger.to_state.state == 'on' and this.attributes.get('puerta') == 'off') | int }}
+        attributes:
+          puerta: "{{ trigger.to_state.state }}"
+
 automation:
   - id: cerradura_alarma
     alias: Cerradura - Alarma

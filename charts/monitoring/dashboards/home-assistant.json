@@ -3788,6 +3788,281 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "Horas abierta por día",
+      "description": "Horas con la puerta abierta, y la máxima de afuera ese día. Cada barra va de 21 a 21 h (los días de VictoriaMetrics son UTC).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: h",
+          "decimals": 1,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "barAlignment": -1
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Máxima afuera"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "celsius"
+              },
+              {
+                "id": "min"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(count_gt_over_time(homeassistant_binary_sensor_state{entity=\"binary_sensor.puerta_principal\"}[1d], 0)) / 60",
+          "legendFormat": "Abierta",
+          "refId": "A",
+          "interval": "1d"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "max(max_over_time(homeassistant_sensor_temperature_celsius{entity=\"sensor.temperatura_exterior\"}[1d]))",
+          "legendFormat": "Máxima afuera",
+          "refId": "B",
+          "interval": "1d"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 73,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 141
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Veces que se abrió por día",
+      "description": "Del sensor de puerta, trabada o no. Cada barra va de 21 a 21 h (los días de VictoriaMetrics son UTC).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "barAlignment": -1
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.puerta_principal_veces_abierta\"}[1d]))",
+          "legendFormat": "Veces",
+          "refId": "A",
+          "interval": "1d"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 74,
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 141
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Horas abierta",
+      "description": "En el rango elegido.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: h",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "(sum(count_gt_over_time(homeassistant_binary_sensor_state{entity=\"binary_sensor.puerta_principal\"}[$__range], 0)) / 60) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 75,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 141
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Veces que se abrió",
+      "description": "En el rango elegido, del sensor de puerta (trabada o no).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROM}"
+          },
+          "expr": "round(sum(increase(homeassistant_sensor_state{entity=\"sensor.puerta_principal_veces_abierta\"}[$__range]))) or vector(0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROM}"
+      },
+      "id": 76,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 145
+      }
+    },
+    {
       "type": "row",
       "title": "🩺 Home Assistant",
       "collapsed": false,
@@ -3796,7 +4071,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 141
+        "y": 149
       },
       "panels": []
     },
@@ -3864,7 +4139,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 142
+        "y": 150
       }
     },
     {
@@ -3917,7 +4192,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 142
+        "y": 150
       }
     },
     {
@@ -3969,7 +4244,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 142
+        "y": 150
       }
     },
     {
@@ -4021,7 +4296,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 142
+        "y": 150
       }
     },
     {
@@ -4074,7 +4349,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 142
+        "y": 150
       }
     },
     {
@@ -4143,7 +4418,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 142
+        "y": 150
       }
     },
     {
@@ -4374,7 +4649,7 @@
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 146
+        "y": 154
       }
     },
     {
@@ -4433,7 +4708,7 @@
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 146
+        "y": 154
       }
     },
     {
@@ -4902,7 +5177,7 @@
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 146
+        "y": 154
       }
     }
   ],

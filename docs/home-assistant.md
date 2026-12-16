@@ -1431,6 +1431,10 @@ adds:
   one attribute per way of opening (`abrio_huella`, `_clave`, `_app`, `_mano`,
   `_emergencia`) and locking (`trabo_mano`, `_teclado`, `_app`, `_sola`), plus
   `fallas` and `alarmas`.
+- `sensor.puerta_principal_veces_abierta`, how many times the door was opened,
+  locked or not, for Grafana. Two openings in three last under a minute, under
+  the 1-min scrape, so HA counts them itself. The last known state rides in the
+  `puerta` attribute, so a flap through `unavailable` isn't an opening.
 
 An event entity's state is the time of its last event. The lock's entities flap
 to `unavailable` every few minutes and come back showing that event again, as a
