@@ -109,7 +109,10 @@ show's scenes (fractal tunnel, gyroid flesh, fractal reef).
 - **Export**: the same strips at 3840 px on the long side (480 steps), read
   back with `readPixels` into a 2D canvas and opened as a JPEG in a new tab
   (`exportTab.js`: the tab opens on the click, before the render, so popup
-  blockers allow it).
+  blockers allow it). That tab takes the front, and Chrome throttles a page
+  left behind to about one animation frame a second, or none. So both
+  exports, 2D and 3D, step on message-channel tasks (`runTasks`), which keep
+  coming.
 
 ### Flights
 
@@ -126,6 +129,10 @@ drives:
   z from `uLook.w` instead of the beat-driven `uPush` and drop the roll. A
   double click looks ahead again.
 - **Another variant**: new random `uVar`, the four numbers each scene builds its variant from.
+
+With no music, the glows the show lights on the beat, the lead and the hats
+burn steady (`uMusic` 1, `uLead` and `uPerc` 0.3). Without them, the gyroid
+and the reef go nearly black.
 
 ## Visuals
 
