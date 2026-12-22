@@ -12,7 +12,7 @@ image:
   pullPolicy: IfNotPresent
   # Managed by Argo CD Image Updater. Starts as the mutable tag; gets pinned to
   # `latest@sha256:<digest>` on the first reconcile after CI pushes the image.
-  tag: "latest@sha256:5dc8a2bf58aa7157d8e79705cefc46a9b71a32801e150c3b5a5408ae7800d859"
+  tag: "latest@sha256:3e10e8a7b3a2e3d89b0b9829275da516fb619cc9cefedcecbb18996070889c6e"
 # The image is static, public content (anyone can fetch the same files from
 # psy.agu.com.ar), so the GHCR package is meant to be PUBLIC and needs no pull
 # secret. GHCR creates it private on the first push: flip it once in GitHub >
