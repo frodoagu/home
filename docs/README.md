@@ -12,6 +12,7 @@ for the stack overview and bootstrap; come here for per-topic detail.
 | [gas-mopeka.md](gas-mopeka.md) | Nivel del tubo de 45 kg con un sensor Mopeka Pro Check Universal vía Bluetooth nativo de HA: por qué (a diferencia del M1001 revertido) no hace falta ESPHome, calibración, filtrado del eco doble cerca del fondo, efectos térmicos y alertas por Telegram |
 | [google-assistant.md](google-assistant.md) | End-to-end runbook for the Google Home / `google_assistant` integration |
 | [agu-spa.md](agu-spa.md) | SPA chart: how `images/home-site/` ships via GHCR + Image Updater, image vs. placeholder content, SPA routing fallback |
+| [fractal-lab.md](fractal-lab.md) | Fractal Lab at `agu.com.ar/app/fractal-lab`: the 2D Mandelbrot (GPU float32, then CPU doubles deeper), the Mandelbulb explorer and flights, and the music visuals Trance Lab opens in a window (postMessage protocol, director, motion, shaders) |
 | [psy-sampler.md](psy-sampler.md) | Sampler de capas de psytrance en `psy.agu.com.ar`: scheduler con lookahead, cambios sin clics (lanes con fade), tabla de capas, niveles medidos, paso manual de visibilidad del paquete GHCR |
 | [pihole.md](pihole.md) | Pi-hole as DNS ad-blocker + LAN DHCP: hostNetwork, the static-IP cold-boot chicken-and-egg, phased rollout, MAC→IP reservations |
 | [vpn.md](vpn.md) | WireGuard VPN (wg-easy) at `vpn.agu.com.ar` / `wg.agu.com.ar`: pod network + nf_tables, Google-only sign-in with users kept out of git, adding devices on Android/Windows/Linux |

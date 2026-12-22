@@ -58,6 +58,12 @@ data:
             add_header Vary Accept;
         }
 
+        # The fractal app was /app/mandelbrot (and its tabs under it) before it
+        # was Fractal Lab: old links and search results land on the new page.
+        location ~ ^/app/mandelbrot(/.*)?$ {
+            return 301 /app/fractal-lab$1;
+        }
+
         error_page 404 /404.html;
         location = /404.html {
             internal;

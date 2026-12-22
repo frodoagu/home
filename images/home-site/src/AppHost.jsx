@@ -7,11 +7,13 @@ import { localizeText, useLanguage } from "./i18n/LanguageProvider";
 import NotFound from "./NotFound";
 import { appTitle } from "./seo";
 
-// Wraps a registered app: a thin top bar with a back link, then the app itself.
+// Wraps a registered app: a thin top bar with a back link, then the app
+// itself, which reads its own :mode (a tab past the first, registry `modes`).
 export default function AppHost() {
   const { language } = useLanguage();
-  const { slug } = useParams();
+  const { slug, mode } = useParams();
   const app = getApp(slug);
+  const found = app && (mode === undefined || Object.hasOwn(app.modes ?? {}, mode));
 
   const txt = {
     es: { home: "Inicio" },
@@ -21,10 +23,10 @@ export default function AppHost() {
   }[language];
 
   useEffect(() => {
-    if (app) document.title = appTitle(app, language);
-  }, [app, language]);
+    if (found) document.title = appTitle(app, language, mode);
+  }, [found, app, language, mode]);
 
-  if (!app) return <NotFound />;
+  if (!found) return <NotFound />;
 
   const { Component } = app;
 

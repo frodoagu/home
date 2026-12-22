@@ -29,7 +29,8 @@ const AUTHOR = { "@type": "Person", name: "Federico Agú", url: `${SITE_URL}/`, 
 const appUrl = (app) => app.href || `${SITE_URL}/app/${app.slug}`;
 
 export const homeTitle = (language) => `${SITE_NAME} · ${localizeText(TAGLINE, language)}`;
-export const appTitle = (app, language) => `${localizeText(app.title, language)} · ${SITE_NAME}`;
+export const appTitle = (app, language, mode) =>
+  [app.title, mode && app.modes[mode].title, SITE_NAME].filter(Boolean).map((t) => localizeText(t, language)).join(" · ");
 export const notFoundTitle = (language) => `${localizeText(NOT_FOUND, language)} · ${SITE_NAME}`;
 
 // In-app tools only: an `href` app lives on its own host, with its own sitemap.
@@ -56,29 +57,39 @@ export function pages() {
   };
   const tools = apps
     .filter((app) => app.Component)
-    .map((app) => ({
-      path: `/app/${app.slug}`,
-      title: appTitle(app, "es"),
-      description: localizeText(app.description, "es"),
-      jsonLd: {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        name: localizeText(app.title, "es"),
-        description: localizeText(app.description, "es"),
-        url: appUrl(app),
-        operatingSystem: "Web",
-        browserRequirements: "Requires JavaScript",
-        isAccessibleForFree: true,
-        author: AUTHOR,
-      },
-      body: [
-        `# ${localizeText(app.title, "es")}`,
-        localizeText(app.description, "es"),
-        `Es una herramienta interactiva: se usa en el navegador, con JavaScript, en ${appUrl(app)}.`,
-        `Más herramientas en [${SITE_NAME}](${SITE_URL}/).`,
-      ],
-    }));
+    .flatMap((app) => [null, ...Object.keys(app.modes ?? {})].map((mode) => toolPage(app, mode)));
   return [home, ...tools];
+}
+
+// One page per in-app tool, and one per mode past its first tab.
+function toolPage(app, mode) {
+  const spec = mode ? app.modes[mode] : app;
+  const path = mode ? `/app/${app.slug}/${mode}` : `/app/${app.slug}`;
+  const name = mode ? `${localizeText(app.title, "es")} · ${localizeText(spec.title, "es")}` : localizeText(app.title, "es");
+  return {
+    path,
+    title: appTitle(app, "es", mode),
+    description: localizeText(spec.description, "es"),
+    noindex: spec.index === false,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name,
+      description: localizeText(spec.description, "es"),
+      url: SITE_URL + path,
+      operatingSystem: "Web",
+      browserRequirements: "Requires JavaScript",
+      isAccessibleForFree: true,
+      author: AUTHOR,
+    },
+    body: [
+      `# ${name}`,
+      localizeText(spec.description, "es"),
+      `Es una herramienta interactiva: se usa en el navegador, con JavaScript, en ${SITE_URL + path}.`,
+      ...(mode ? [`Es parte de [${localizeText(app.title, "es")}](${appUrl(app)}).`] : []),
+      `Más herramientas en [${SITE_NAME}](${SITE_URL}/).`,
+    ],
+  };
 }
 
 export const notFoundPage = { path: "/404", title: notFoundTitle("es"), noindex: true };
@@ -130,7 +141,7 @@ export function markdown(page) {
 }
 
 export function sitemap(list) {
-  const urls = list.map((p) => `  <url><loc>${escapeHtml(SITE_URL + p.path)}</loc></url>`);
+  const urls = list.filter((p) => !p.noindex).map((p) => `  <url><loc>${escapeHtml(SITE_URL + p.path)}</loc></url>`);
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

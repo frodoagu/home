@@ -1,7 +1,8 @@
 /* -------------------------------------------------------------------------
  * Núcleo matemático del explorador de Mandelbrot — sin React ni canvas, para
- * poder testearlo de forma aislada. El componente (MandelbrotExplorer.jsx) sólo
- * orquesta el render y la interacción usando estas piezas.
+ * poder testearlo de forma aislada. El componente (Plane.jsx) sólo orquesta el
+ * render y la interacción usando estas piezas; planeGl.js dibuja lo mismo en
+ * la GPU mientras gpuFits() lo permite.
  * ---------------------------------------------------------------------- */
 
 export const TAU = Math.PI * 2;
@@ -38,6 +39,19 @@ export const PRESETS = [
 ];
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export const FLOAT_EPS = 2 ** -23; // el paso relativo de un float32 (la GPU)
+export const GPU_MARGIN = 4; // un píxel tiene que valer al menos esto en pasos del float
+
+/**
+ * Si la GPU (float32) puede dibujar `view` en `width` píxeles sin bloques: el
+ * ancho de un píxel tiene que quedar bien por encima del paso del float en las
+ * coordenadas de la vista. Más hondo dibuja la CPU, en double.
+ */
+export function gpuFits(view, width) {
+  const scale = Math.max(1, Math.abs(view.cx) + view.span, Math.abs(view.cy) + view.span);
+  return view.span / Math.max(1, width) > GPU_MARGIN * FLOAT_EPS * scale;
+}
 
 /**
  * Nueva vista tras un zoom de factor `factor` (<1 acerca, >1 aleja) que mantiene

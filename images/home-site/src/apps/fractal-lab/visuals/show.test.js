@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { adapt, scaleOf } from "./renderer.js";
-import { DICTS } from "../i18n/index.js";
+import { VISUALS_TEXT } from "./i18n.js";
 import { SCENES } from "./director.js";
 import { SCENES as SHADERS } from "./shaders.js";
-import { actionOf, loadSettings, TRAILS } from "./show.js";
+import { actionOf, TRAILS } from "./show.js";
+import { loadSettings } from "./showSettings.js";
 
 const memory = (value) => ({ getItem: () => value, setItem() {} });
 
@@ -26,7 +27,7 @@ describe("scenes", () => {
     const ids = SCENES.map((s) => s.id).sort();
     expect(Object.keys(SHADERS).sort()).toEqual(ids);
     expect(Object.keys(TRAILS).sort()).toEqual(ids);
-    expect(Object.keys(DICTS.es.visuals.scenes).sort()).toEqual(ids);
+    for (const tx of Object.values(VISUALS_TEXT)) expect(Object.keys(tx.scenes).sort()).toEqual(ids);
   });
 });
 

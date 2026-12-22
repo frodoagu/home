@@ -15,7 +15,7 @@ model (✨ AI: Chrome's built-in one or an LM Studio endpoint, both on the
 listener's machine, or the listener's own OpenAI, Anthropic or Google Gemini
 account, linked with an API key). A second one, the snapshot autopilot, plays the user's
 saved snapshots in order instead. What plays exports to WAV, as a loop or as a
-live recording, and 🌀 turns the screen into a show of fractals, mandalas
+live recording, and 🌀 opens a window with a show of fractals, mandalas
 and organic textures that follows the music ([Visuals](#visuals)).
 The UI is in Spanish, English, Portuguese and French. All audio is synthesized in the
 browser with Web Audio (the pod only serves ~200 kB of static files), except the
@@ -2279,187 +2279,34 @@ it records. A flash replays by alternating two identical animations (`hit-a` /
 
 ## Visuals
 
-🌀 in the top bar turns the screen into a show: raymarched 3D fractals,
-mandalas, a fractal tunnel and organic textures (some of them living
-simulations), following the music. It is
-WebGL2 only (no library: the 3D is raymarched in fragment shaders), under
-`src/visuals/`:
+🌀 in the top bar opens the visuals, a show of raymarched 3D fractals, mandalas
+and organic textures that follows the music. They live in Fractal Lab on
+agu.com.ar (`https://agu.com.ar/app/fractal-lab/visuales`), and everything about
+the show itself is in [fractal-lab.md](fractal-lab.md#visuals). The sampler keeps only
+its side of the link, under `src/visuals/`:
 
-```
-source ──events──> stage ──frame──> director ──scene, strobe──> renderer
-(engine, window,   (clock,          (VJ: which scene,          (WebGL2: scene
- mic, idle)         envelopes)       when, palette)             -> post -> canvas)
-```
+- `launch.js`: the button opens `VISUALS_URL` with `window.open(…, "psy-visuals",
+  "popup,…")`. It does not use `noopener`, because the window needs `window.opener`.
+  While the window is open, a second click focuses it instead of reloading
+  it. Drag the window to the TV or projector and double-click it for fullscreen.
+- `feed.js` (`createFeed()`, started in `main.js`): `engine.listen()` reports
+  every lane's hits per step, the bar lines, lane changes, FX, the build's sweep
+  and the drop with their audio time. `perfTimeOf()` turns that time into the
+  moment they leave the speakers, sent as wall-clock ms. Levels come from
+  `engine.levels()`, an AnalyserNode on the output before the Volume knob.
+  The feed posts only to windows that said hello in the last 4 s, and only to
+  the visuals' origin. It answers each hello with the lanes, the bar grid and a
+  build in progress, so a window opened mid-song catches up. The protocol is in
+  [fractal-lab.md](fractal-lab.md#trance-labs-window).
 
-- **Sources** (`sources.js`) hand over the same events wherever the music
-  comes from. In this tab they come straight off the engine: `engine.listen()`
-  reports every lane's hits per step, the bar lines, lane changes, FX, the
-  build's sweep and the drop, with their audio time, and `perfTimeOf()` turns
-  that into the `performance.now()` moment they leave the speakers. So the show
-  hits on the kick itself, not on an FFT guess, and knows a build from a drop.
-  `engine.levels()` adds an AnalyserNode off the output (before the Volume knob) for the levels.
-- **Another window** (⧉, `visuals.html`): the sampler's `createFeed()`
-  (`feed.js`, started in `main.js`) posts the engine's events over a
-  BroadcastChannel, times as wall-clock ms (each window's `performance.now()`
-  has its own zero). The window says hello every 1.5 s; the feed only posts
-  while one did lately, and answers each hello with the lanes, the bar grid
-  and a build in progress, so a window opened mid-song catches up. Drag it to
-  the TV or projector and double-click it for fullscreen. It never claims the
-  tab lock (`tabs.js`): it is not a sampler.
-- **Microphone** (🎤, `listen.js`): band levels off an AnalyserNode, kicks and
-  hats from rises well above the band's recent rises, the tempo from the gaps
-  between kicks (folded into 110-180 BPM), bar lines every four beats on that
-  grid, a breakdown after six beats without a kick and a drop when it comes
-  back. For `visuals.html` opened alone on a phone or a TV's browser.
-- **Idle**: with nothing playing (sampler stopped, no window, no mic) a clock
-  at 140 BPM sends bar lines and no hits, marked `rest`: the show keeps
-  drifting, but nothing pulses on the beat. The shaders' `uMusic` fades the
-  beat-locked glows out with it.
+The window is another site, so it never claims the tab lock (`tabs.js`). Two
+things keep the link working:
 
-The **stage** (`stage.js`) holds early events until their time and gives each
-frame the beat and bar phase, an envelope per layer, the energy (from the
-layers playing and the levels), the build's progress and the beats since the
-last drop. The **director** (`director.js`) picks scenes by mood: calm without
-a kick, peak for 16 bars after a drop, high otherwise. It changes on a bar
-line: when the lanes changed and the scene has had 4 bars, or after 16 bars (8
-at the peak). A drop cuts, with no crossfade, to a peak scene; anything else
-crossfades over a beat. Silence is always the Mandelbulb: when the music stops
-the director crossfades to it (unless 🔒) and changes nothing until the music
-is back, which starts on it and counts its bars from there. So is a set's
-ending: when the 🌅 outro's frenzy ends, the director crossfades to the bulb
-(unless 🔒) and holds it through the fade and the vinyl brake, so the set stops
-on it. A scene picked by hand in silence or in that ending stays. Every pick is a hash of the lanes and the bar, never
-`Math.random`, so the same seed played the same way gives the same show. It
-also drives the **strobe**: 8ths through the drop's bar, 16ths rising over the
-build's second half, the kicks through the peak, and a set's frenzy (🌅, 16
-bars or more) at full: 16ths, then 32nds over its second half, with the colours flipping on
-every other 16th (at a strobe of 75 % or more) and a cut to a new scene and
-palette on every beat (unless 🔒). The strobe starts at full
-(`psy-sampler:visuals` in localStorage keeps the viewer's level), behind a
-one-time photosensitivity warning; the slider or S takes it down to 0.
+- Neither site may send `Cross-Origin-Opener-Policy: same-origin`.
+- A local build points at a local site with `VITE_VISUALS_URL`.
 
-**Motion** (`motion.js`) is how the beat moves the picture. The envelopes are
-for light only: added to a position (a zoom, a warp, a camera distance) one
-snaps out on the hit and slides back over the next frames, a broken
-boomerang. Instead each kick, and each bass note a little, throws the
-picture forward: a velocity that eases in over 60 ms and that friction
-brakes over ~380 ms, further the deeper the beat (an accent, a loud low end).
-`uPush`, the distance it has travelled, only goes forward, and the scenes
-move along it: the fractal tunnel flies on, the liquid's current rushes and settles,
-the mandala grows, the bulb's orbit swings. `uSurge`, the speed, eased, is
-for what may swell with it (a tunnel's field of view, the gyroid's throb, the
-trails' zoom). `uHeart` is the one beat a shape may scale with: each kick
-gives a lub 70 ms after it and a softer dub 0.4 of a beat later, each a pulse
-(t²·e^-t) that leaves and returns to 0 with no speed, so nothing snaps; it is
-summed from the hits' own times, so every frame rate sees the same beat. The
-Mandelbulb beats with it, scaled whole (distances too, so the march holds),
-and its rim and glow flare on it. Kicks near a drop also shake the camera, a
-tremor of at most 0.5 % of the screen that dies out in ~170 ms and fades over
-the bars after the drop (to ~12 % far from one). POST applies it and leaves the trails where
-they were, so a shake smears the edges into the colour fringes.
-`prefers-reduced-motion` turns the tremor off.
-
-The **renderer** (`renderer.js`, shaders in `shaders.js`) draws each scene into
-a target and the previous one into another while they crossfade. POST mixes
-them with its own last frame (trails) and adds the strobe, and FINAL puts it
-on the canvas.
-
-What takes the synthetic edge off is all post-processing:
-
-- **Bloom**: BLOOM keeps the scene's bright parts at a quarter of its size and
-  BLUR runs a 9-tap Gaussian over them twice each way (the second time twice as
-  wide); POST adds it back, less where the frame is already bright, so a hot
-  centre glows instead of burning to white.
-- **Haze**: three octaves of slow noise drift across the screen as smoke, thin
-  at rest and thicker with the energy (`uHaze`), lit by the bloom: the light
-  catches in it the way it does in a club's smoke.
-- **Lens and grade**: a touch of barrel distortion, colour fringes growing
-  towards the edges (more on the kick and the tremor), a soft S curve, blacks lifted a hair
-  and a little less saturation, then the vignette.
-- **FXAA and grain**: FINAL smooths the upscaled frame's edges (FXAA in its
-  luma-edge form, on the render's own texels) and only then adds an animated
-  grain at screen resolution, stronger in the mids, so the grain stays sharp
-  and never feeds back into the trails. Scenes render below the canvas resolution: one `level` sets both that
-share (30-100 %) and the raymarch steps, and it follows the frame time (down
-above 22 ms, up after 1.5 s below 18 ms), so a phone or a TV gets a softer
-picture instead of a slideshow. The canvas never goes past 1920×1080 pixels.
-
-Scenes: **Mandelbulb** (a whole power from 6 to 10, each step tilting slowly, an orbit the beat swings along, a heartbeat on the kick),
-**fractal tunnel** (a bore through an Apollonian gasket or a kaleidoscopic
-fold, rings of light per beat; the fold's branches cross the bore here and
-there, never nearer the camera's path than `CLEAR`) and **mandala** (a flower: rings of lotus,
-daisy or cosmos petals opening forever out of a seed head of Fibonacci
-spirals). The organic and 2D-fractal ones:
-
-- **Liquid** (`flow`): fbm warped by fbm warped by fbm (domain warping), lit
-  in relief: marble with veins, an oil slick's thin film or a nebula with
-  stars. Each kick sends the current rushing on, and friction brakes it.
-  It is a calm scene only: the director shows it in breakdowns.
-- **Julia**: c walks the rim of the Mandelbrot set's main cardioid (or of the
-  bulb left of it), so the set always sits on the edge between one shape and
-  dust; each beat walks it on along that rim. Escape bands, a boundary glow from the
-  distance estimate and orbit traps inside. No deep zoom: highp floats
-  pixelate past ~1e-5.
-- **Gyroid flesh** (`gyroid`): the gyroid minimal surface thickened into a
-  wall and flown through, wrinkled by a finer gyroid, throbbing as the beat
-  flies through it, veins of light with the lead.
-- **Fractal reef** (`coral`): Knighty's pseudo-Kleinian fractal (box folds and
-  sphere inversions) repeated along the flight; polyps glow with the hats.
-  The flight (`flight.js`) turns on the beat and steers through the reef's
-  gaps: each kick (each bar in a breakdown) puts a corner just ahead of the
-  camera and tries up to 12 hashed ways out of it, 10-30° off the heading
-  first and 30-70° after, taking the first with a unit of open water ahead
-  (else the freest). It measures the reef with `reefAt()`, a JS copy of the
-  shader's distance estimate (keep the two in step), and turns off the beat
-  only to dodge, when the way ahead closes within 0.3. Nothing is bored in
-  the distance: the shader cuts away only what still comes within a cone
-  from the camera (0.1 wide) to a point 0.3 ahead, a last resort that
-  `flight.test.js` checks never fires over 30 s of kicks. Picks are hashed
-  from the turn's count, so the same song flies the same way.
-  `prefers-reduced-motion` flies straight.
-- **Cells** (`cells`): a tissue that grows by mitosis. Each square of a lattice
-  holds a mother cell that, over a 16-beat generation, splits in two on one
-  beat and each half again on a later one: the nucleus glows and parts while
-  a furrow pinches in from the rim, so every beat some cells divide. The view
-  zooms in ×2 per generation, which lands the four granddaughters on the next
-  generation's mothers: it grows forever, with no seam. Voronoi membranes from
-  the exact distance to each border, grains and an out-of-focus layer behind;
-  a ripple per kick swells them. Dark field or stained. A calm scene only, like
-  the liquid: the director shows it in breakdowns.
-- **Romanesco** (`phyllo`): buds on two families of Fibonacci log spirals (a
-  lattice in log r and angle, so one `floor()` finds a pixel's bud), growing
-  out forever, each bud optionally a smaller head of buds.
-- **Hyperbolic tiling** (`hyper`): a {p,q} tiling of the Poincaré disc, each
-  point folded into one triangle by mirrors and circle inversions, drifting
-  under a Möbius translation; a ring of tiles lights up per beat.
-- **Turing patterns** (`turing`) and **Physarum** (`physarum`) are living
-  simulations, below.
-
-Each takes four numbers from the director (`uVar`) for its variant.
-
-**Simulations** (`sims.js`): the two scenes that carry a state from frame to
-frame step it in float textures before they draw, and read it as `uState`.
-`turing` is Gray-Scott reaction-diffusion on a torus (256 rows, four regimes:
-coral, mitosis, a maze, worms); the kick drops more B on a spot hashed per
-beat. `physarum` is Jeff Jones' slime mould: 131k agents in a float texture
-smell a trail ahead, ahead-left and ahead-right, turn and move, then land on
-the trail as points (additive blending) that a 3×3 blur spreads and fades;
-four species and three starts. Steps follow show time (`RATES`, carrying the
-fraction, capped per frame), so the pace doesn't depend on the frame rate;
-the picture itself does, a little, so a seed gives the same scene choices
-everywhere but not the same pixels. A scene that comes in starts from a fresh
-state and grows on screen. They need `EXT_color_buffer_float`: without it
-`renderer.supports()` says no and the show leaves them out.
-
-Keys: ← → / space change scene, 1-9 and 0 pick one, L holds it, P palette, F flash,
-S strobe (100/50/0 %), M microphone, H hides the HUD (it stays hidden, mouse or tap aside,
-until H again), Enter fullscreen, Esc
-closes. Touch: swipe sideways to change scene, tap to flash, double tap for
-fullscreen. A Screen Wake Lock keeps the display on while it plays.
-
-Nothing new for nginx beyond its page: `visuals.html` gets the same CSP and
-headers as `index.html` (one regex location). The microphone needs no CSP
-entry and there is no `Permissions-Policy` header to allow it in.
+The old `/visuals.html` answers with a 301 to Fractal Lab, for a TV or a
+bookmark still on it.
 
 ## Layers
 
@@ -2920,7 +2767,7 @@ link lands in the same language.
   origin doing it, as on agu.com.ar (docs/agu-spa.md).
 - `public/` ships `robots.txt`, which also declares the
   [Content Signals](https://contentsignals.org) policy (`search=yes,
-  ai-input=yes, ai-train=no`); `visuals.html` and `404.html` are `noindex`.
+  ai-input=yes, ai-train=no`); `404.html` is `noindex`.
   The `agu.com.ar` Domain property in Search Console covers this host; submit
   `https://psy.agu.com.ar/sitemap.xml` there. Previews sit behind google-auth,
   so a crawler only ever sees the sign-in redirect.
@@ -3055,10 +2902,9 @@ npm run build
   timing), `tempo` (BPM ramp), `share`, `wav`,
   `take` (silence gate, cap, tail trim), `recorder`, `i18n`, `planner` (the
   ✨ AI's prompt, schema and `normalizePlan`), `ai` (Chrome's model, LM
-  Studio and the three linked accounts against fakes, the settings), and the
-  visuals' `stage`, `director`, `motion` (only forward, eased, braking,
-  the tremor), `listen`, `feed` and `show` (keys, settings,
-  adaptive quality). The shaders have no unit tests: render them in a browser.
+  Studio and the three linked accounts against fakes, the settings), and
+  `feed` (the visuals window's hellos, origins and catch-up). The show's own
+  tests are in the site ([fractal-lab.md](fractal-lab.md#webgl-notes)).
 - `voices.test.js` / `engine.test.js` run against a fake `AudioContext`
   ([`src/test/fakeAudio.js`](../images/psy-sampler/src/test/fakeAudio.js)) that
   records nodes and automation. It includes an anti-click invariant: every
@@ -3129,7 +2975,7 @@ npm run build
   iframe). A new third-party origin (a font, an analytics script, a CDN) is
   blocked until it's added there. Inline styles stay allowed because the
   editors set `style` attributes. The headers sit in the pages' own location
-  (`index`, `visuals` and `404.html`): nginx drops server-level `add_header`s in any location that sets its
+  (`index` and `404.html`): nginx drops server-level `add_header`s in any location that sets its
   own. `media-src` allows `blob:` for the media keys' silent track (next).
 - **Media keys need a media element.** Browsers route the keyboard's
   play/pause and stop keys (and the OS media overlay) to a page only while it

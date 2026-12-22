@@ -10,6 +10,7 @@ function renderAt(path) {
       <LanguageProvider initialLanguage="es">
         <Routes>
           <Route path="/app/:slug" element={<AppHost />} />
+          <Route path="/app/:slug/:mode" element={<AppHost />} />
         </Routes>
       </LanguageProvider>
     </MemoryRouter>,
@@ -22,6 +23,19 @@ describe("AppHost", () => {
     renderAt("/app/corriente-neutro");
     expect(screen.getByText("Inicio")).toBeInTheDocument();
     expect(screen.getAllByText(/Corriente de Neutro/i).length).toBeGreaterThan(0);
+  });
+
+  it("monta un modo de la app y su pestaña", () => {
+    // Ajustes es sólo DOM (sin canvas) → seguro en jsdom.
+    renderAt("/app/fractal-lab/ajustes");
+    expect(screen.getByRole("link", { name: "Ajustes" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("muestra el fallback para un modo que la app no tiene", () => {
+    renderAt("/app/corriente-neutro/3d");
+    expect(screen.getByText(/No encont/)).toBeInTheDocument();
+    renderAt("/app/fractal-lab/toString");
+    expect(screen.getAllByText(/No encont/).length).toBeGreaterThan(0);
   });
 
   it("muestra el fallback para un slug inexistente", () => {

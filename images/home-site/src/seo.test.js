@@ -11,6 +11,23 @@ describe("pages", () => {
     }
   });
 
+  it("da una página a cada modo de una app, y deja fuera del sitemap los que no se indexan", () => {
+    const list = pages();
+    const paths = list.map((p) => p.path);
+    for (const app of apps.filter((a) => a.modes)) {
+      for (const [mode, spec] of Object.entries(app.modes)) {
+        const page = list.find((p) => p.path === `/app/${app.slug}/${mode}`);
+        expect(page, mode).toBeTruthy();
+        expect(page.noindex).toBe(spec.index === false);
+      }
+    }
+    expect(paths).toContain("/app/fractal-lab/3d");
+    const map = sitemap(list);
+    expect(map).toContain(`${SITE_URL}/app/fractal-lab/visuales<`);
+    expect(map).not.toContain("/app/fractal-lab/ajustes");
+    expect(list.find((p) => p.path === "/app/fractal-lab/3d").title).toBe("Fractal Lab · 3D · Agu");
+  });
+
   it("cada página tiene título y descripción propios", () => {
     const list = pages();
     for (const p of list) {
@@ -24,10 +41,10 @@ describe("pages", () => {
 
 describe("headTags", () => {
   it("emite canonical, Open Graph y JSON-LD válido", () => {
-    const page = pages().find((p) => p.path === "/app/mandelbrot");
+    const page = pages().find((p) => p.path === "/app/fractal-lab");
     const html = headTags(page);
-    expect(html).toContain(`<link rel="canonical" href="${SITE_URL}/app/mandelbrot" />`);
-    expect(html).toContain('<meta property="og:title" content="Mandelbrot · Agu" />');
+    expect(html).toContain(`<link rel="canonical" href="${SITE_URL}/app/fractal-lab" />`);
+    expect(html).toContain('<meta property="og:title" content="Fractal Lab · Agu" />');
     const json = html.match(/<script type="application\/ld\+json">(.*)<\/script>/)[1];
     expect(JSON.parse(json)["@type"]).toBe("WebApplication");
   });
@@ -76,9 +93,10 @@ describe("markdown", () => {
 });
 
 describe("sitemap", () => {
-  it("tiene una URL absoluta por página", () => {
+  it("tiene una URL absoluta por página indexable", () => {
     const xml = sitemap(pages());
-    for (const p of pages()) expect(xml).toContain(`<loc>${SITE_URL}${p.path}</loc>`);
-    expect(xml.match(/<url>/g)).toHaveLength(pages().length);
+    const indexed = pages().filter((p) => !p.noindex);
+    for (const p of indexed) expect(xml).toContain(`<loc>${SITE_URL}${p.path}</loc>`);
+    expect(xml.match(/<url>/g)).toHaveLength(indexed.length);
   });
 });

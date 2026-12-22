@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  gpuFits,
   INITIAL_SPAN,
   MIN_SPAN,
   MAX_SPAN,
@@ -171,5 +172,20 @@ describe("PRESETS", () => {
       expect(p.iter).toBeGreaterThanOrEqual(50);
       expect(p.iter).toBeLessThanOrEqual(1200);
     }
+  });
+});
+
+describe("gpuFits", () => {
+  it("leaves shallow views to the GPU and deep ones to the CPU", () => {
+    expect(gpuFits({ cx: -0.5, cy: 0, span: INITIAL_SPAN }, 2048)).toBe(true);
+    for (const p of PRESETS) expect(gpuFits(p, 2048), p.label.en).toBe(true);
+    expect(gpuFits({ cx: -0.745, cy: 0.113, span: 1e-4 }, 2048)).toBe(false);
+    expect(gpuFits({ cx: -0.745, cy: 0.113, span: MIN_SPAN }, 800)).toBe(false);
+  });
+
+  it("asks more of a view far from the origin, where floats are coarser", () => {
+    const span = 2048 * 6e-7;
+    expect(gpuFits({ cx: 0.3, cy: 0, span }, 2048)).toBe(true);
+    expect(gpuFits({ cx: -1.9, cy: 0, span }, 2048)).toBe(false);
   });
 });

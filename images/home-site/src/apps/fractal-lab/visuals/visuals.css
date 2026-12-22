@@ -11,6 +11,11 @@
   touch-action: none;
   user-select: none;
 }
+/* In the Visuales tab: the show fills its box in the page. */
+.vis.vis-inline {
+  position: absolute;
+  z-index: auto;
+}
 .vis-canvas {
   display: block;
   width: 100%;

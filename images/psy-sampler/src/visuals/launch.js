@@ -1,32 +1,21 @@
-// The sampler's way into the show: 🌀 lays it over this tab, fullscreen,
-// straight off the engine; from there ⧉ moves it to its own window
-// (visuals.html) to drag onto a TV or a projector.
+// 🌀: the visuals in a window of their own, on Fractal Lab (feed.js keeps
+// them in step), to drag onto a TV or a projector.
 import { el } from "../ui/dom.js";
-import { browserStorage } from "../storage.js";
-import { mountShow } from "./show.js";
-import { engineSource } from "./sources.js";
+import { VISUALS_URL } from "./feed.js";
 
 export const WINDOW = "psy-visuals";
 
-export function openWindow() {
-  return window.open("/visuals.html", WINDOW, "popup,width=1280,height=720");
+let opened = null;
+
+// Not noopener: the visuals need window.opener to say hello to this tab. A
+// window still open is reused as it is: opening it by name again reloads it.
+export function openWindow(open = (...args) => window.open(...args)) {
+  if (!opened || opened.closed) opened = open(VISUALS_URL, WINDOW, "popup,width=1280,height=720");
+  return opened;
 }
 
-export function visualsButton(engine, tx) {
+export function visualsButton(tx) {
   const button = el("button", { type: "button", class: "ghost", "data-action": "visuals", text: tx.button, title: tx.buttonTitle });
-  button.addEventListener("click", () => {
-    const show = mountShow({
-      root: document.body,
-      source: engineSource(engine),
-      tx,
-      storage: browserStorage(),
-      popOut: () => {
-        show.close();
-        openWindow();
-      },
-      onClose: () => button.focus(),
-    });
-    show.fullscreen();
-  });
+  button.addEventListener("click", () => openWindow()?.focus());
   return button;
 }

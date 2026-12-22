@@ -61,7 +61,7 @@ npm run build    # bundle de producción
 ```
 
 La lógica pura de cada app vive en un módulo `.js` al lado de su componente
-(`src/apps/mandelbrot.js`, `src/apps/neutralCurrent.js`, `src/apps/balancedAudio.js`,
+(`src/apps/fractal-lab/plane/mandelbrot.js`, `src/apps/neutralCurrent.js`, `src/apps/balancedAudio.js`,
 `src/auth/auth.js`) y se
 testea con Vitest + Testing Library (`*.test.js[x]`). Los componentes quedan
 finos (orquestan render/interacción) y el cálculo queda cubierto. Convención al
@@ -152,8 +152,11 @@ The nginx config (`templates/configmap.yaml`) serves those files as-is:
 - **gzip** is enabled for text/JS/CSS/JSON/SVG.
 
 A new in-app tool in `registry.jsx` gets its page, sitemap entry and metadata
-with no other change. An `href` app (e.g. `psy.agu.com.ar`) lives on its own
-host and is only linked from here.
+with no other change, and so does each of its `modes` (tabs at
+`/app/<slug>/<mode>`; `index: false` keeps one out of the sitemap). An `href`
+app (e.g. `psy.agu.com.ar`) lives on its own host and is only linked from here.
+A renamed app keeps its old links with a 301 in the configmap, like
+`/app/mandelbrot` → `/app/fractal-lab` ([fractal-lab.md](fractal-lab.md)).
 
 Google Search Console: verify the `agu.com.ar` **domain** property with a DNS
 TXT record in Cloudflare (covers every subdomain) and submit
