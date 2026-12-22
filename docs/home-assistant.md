@@ -706,7 +706,7 @@ Home exports were in `google-home/`, removed once migrated):
   range is what keeps it from firing in summer. On days off the bedroom (+ kids)
   stays on.
 - `aires_frio_dia_caluroso` — kitchen + living + bedroom (+ kids) to **cool 25 °C** when
-  it's over 30 °C outside and over 24 °C in the living room, if someone's home.
+  it's over 30 °C outside and over 25 °C in the living room, if someone's home.
   Only units that are off: one already on keeps its mode and setpoint, and with none
   off it does nothing.
 

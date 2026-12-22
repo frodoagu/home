@@ -907,7 +907,7 @@ automation:
     description: >-
       Prende cocina, living y dormitorio (y el de los chicos si están según el
       calendario) en frío 25 cuando afuera pasa los 30 °C y adentro el living
-      ya pasó los 24 °C, sólo si hay alguien en casa (el celular de Fede o el
+      ya pasó los 25 °C, sólo si hay alguien en casa (el celular de Fede o el
       de Irupé en Pi-hole). Sólo toca los que están apagados: uno ya prendido
       conserva su modo y su temperatura, y si no queda ninguno apagado no hace
       nada.
@@ -921,7 +921,7 @@ automation:
         state: "on"
       - condition: numeric_state
         entity_id: sensor.atc_29a8_temperatura
-        above: 24
+        above: 25
     action:
       - variables:
           aires: >-
