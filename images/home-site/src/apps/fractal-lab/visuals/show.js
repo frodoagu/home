@@ -1,20 +1,20 @@
-// The show on screen: a full-window canvas, the frame loop that turns the
-// source's events into uniforms (stage -> director -> renderer), and the VJ
-// controls: keys, taps and swipes, and a HUD that hides itself.
+// The show on screen: a canvas, the frame loop that turns the source's
+// events into uniforms (stage -> director -> renderer), and the VJ controls:
+// keys, taps and swipes, and a HUD that hides itself.
 //
-// Used by the sampler's 🌀 (an overlay on this tab, straight off the engine)
-// and by visuals.html (another window, or the microphone).
+// Mounted by the Visuales tab (Visuals.jsx): inside the page, or over the
+// whole window when Trance Lab's 🌀 opened it.
 
-import { el } from "../ui/dom.js";
+import { el } from "./dom.js";
 import { SCENES, createDirector } from "./director.js";
 import { createFlight } from "./flight.js";
 import { createMotion } from "./motion.js";
 import { createRenderer } from "./renderer.js";
 import { micSource, withIdle } from "./sources.js";
+import { loadSettings, saveSettings } from "./showSettings.js";
 import { createStage } from "./stage.js";
 import "./visuals.css";
 
-const SETTINGS_KEY = "psy-sampler:visuals";
 const HUD_MS = 2500; // the HUD and the cursor hide after this long without a move
 const STROBE_STEPS = [1, 0.5, 0];
 // How much of the last frame stays as a trail, per scene, before the energy.
@@ -61,34 +61,16 @@ export function actionOf(key, count = SCENES.length) {
   return KEYS[key] ?? KEYS[key.toLowerCase?.()] ?? null;
 }
 
-/** Stored settings: { strobe: 0..1, warned }, full strobe until changed. */
-export function loadSettings(storage) {
-  try {
-    const raw = JSON.parse(storage?.getItem(SETTINGS_KEY) ?? "{}");
-    const strobe = Number(raw?.strobe);
-    return { strobe: Number.isFinite(strobe) ? Math.min(1, Math.max(0, strobe)) : 1, warned: raw?.warned === true };
-  } catch {
-    return { strobe: 1, warned: false };
-  }
-}
-
-function saveSettings(storage, settings) {
-  try {
-    storage?.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch {
-    // Private mode: the settings last this visit.
-  }
-}
-
 /**
  * Mounts the show into `root`. `source` is where the music comes from
- * (sources.js); `popOut` (optional) moves it to another window; `onClose`
- * runs when it is closed from inside. Returns { close }.
+ * (sources.js); `onClose` runs when it is closed from inside. `inline` fills
+ * `root` instead of the window; `still` (default: the system's reduced
+ * motion) turns off the shake and the flight's turns. Returns { close }.
  */
-export function mountShow({ root, source: initial, tx, storage, onClose, popOut = null, canClose = true }) {
+export function mountShow({ root, source: initial, tx, storage, onClose, canClose = true, inline = false, still = null }) {
   const settings = loadSettings(storage);
   const canvas = el("canvas", { class: "vis-canvas" });
-  const node = el("div", { class: "vis", tabindex: "-1" }, canvas);
+  const node = el("div", { class: inline ? "vis vis-inline" : "vis", tabindex: "-1" }, canvas);
   root.append(node);
 
   const renderer = createRenderer(canvas, { sceneIds: SCENES.map((s) => s.id) });
@@ -102,9 +84,9 @@ export function mountShow({ root, source: initial, tx, storage, onClose, popOut 
   let micOn = false;
   const stage = createStage({ now: performance.now() });
   const director = createDirector({ scenes });
-  const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  const motion = createMotion({ shake: !still });
-  const flight = createFlight({ turns: !still });
+  const calm = still ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  const motion = createMotion({ shake: !calm });
+  const flight = createFlight({ turns: !calm });
   let last = null; // the latest stage frame, for the keys
   let time = 0;
   let music = 0; // 1 while something plays, eased so a stop fades the beat out
@@ -146,7 +128,6 @@ export function mountShow({ root, source: initial, tx, storage, onClose, popOut 
       button("flash", "⚡", tx.flash),
       el("label", { class: "vis-strobe", for: strobeId, title: tx.strobe }, el("span", { text: tx.strobe }), strobe),
       micBtn,
-      ...(popOut ? [button("popout", "⧉", tx.popOut)] : []),
       button("fullscreen", "⛶", tx.fullscreen),
       ...(canClose ? [button("close", "✕", tx.close)] : []),
     ),
@@ -192,7 +173,6 @@ export function mountShow({ root, source: initial, tx, storage, onClose, popOut 
   function sourceLabel() {
     if (micOn) return tx.sources.mic;
     if (base.kind === "window") return base.live() ? tx.sources.window : tx.sources.waiting;
-    if (base.kind === "sampler") return base.quiet() ? tx.sources.stopped : tx.sources.sampler;
     return tx.sources.idle;
   }
 
@@ -251,16 +231,15 @@ export function mountShow({ root, source: initial, tx, storage, onClose, popOut 
         return node.classList.add("vis-idle");
       case "fullscreen":
         return fullscreen();
-      case "popout":
-        return popOut?.();
       case "close":
         return canClose && close();
     }
   }
 
-  // Keys: only the ones the show uses, kept from the page under it.
+  // Keys: only the ones the show uses, kept from the page under it; never
+  // while typing or on a slider.
   function onKey(e) {
-    if (e.target === strobe || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target?.closest?.("input, select, textarea, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
     const action = actionOf(e.key, scenes.length);
     if (!action) return;
     if (action === "close" && document.fullscreenElement) return; // the browser leaves fullscreen first

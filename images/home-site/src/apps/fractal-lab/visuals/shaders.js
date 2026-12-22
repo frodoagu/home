@@ -19,7 +19,12 @@
 //   uLow      the levels heard, low/mid/high; uMusic 1 while something
 //             plays, fading to 0 at rest, where nothing may pulse on the beat
 //   uVar      four numbers the director draws per scene: its variant
-//   uPalette  0..PALETTES-1, uQuality 0..1 (raymarch steps, from the frame rate)
+//   uPalette  0..PALETTES-1, or -1 for the viewer's own (uPalA..uPalD, the
+//             app's shared palette); uQuality 0..1 (raymarch steps, from the
+//             frame rate)
+//   uLook     a viewer steering a flight (the 3D tab): yaw and pitch of the
+//             look, 1 while steering, and how far down the path (kifs,
+//             gyroid); 0 in the show
 //
 // POST mixes the scene with the previous one (a crossfade), its own last
 // frame (trails), the bloom (BLOOM + BLUR) and a haze lit by it, through a
@@ -43,8 +48,9 @@ uniform float uTime, uBeats, uBeat, uBar;
 uniform float uKick, uBass, uPerc, uLead, uPad, uGlitch, uFx;
 uniform float uEnergy, uBuild, uDrop, uQuality, uMusic, uPush, uSurge, uHeart;
 uniform vec3 uLow, uShake;
-uniform vec4 uVar;
+uniform vec4 uVar, uLook;
 uniform int uPalette;
+uniform vec3 uPalA, uPalB, uPalC, uPalD;
 
 #define TAU 6.28318531
 #define PI 3.14159265
@@ -56,6 +62,7 @@ const vec3 PC[8] = vec3[8](vec3(1.), vec3(1.), vec3(1., 1., .5), vec3(1.), vec3(
 const vec3 PD[8] = vec3[8](vec3(0., .33, .67), vec3(.3, .2, .2), vec3(.8, .9, .3), vec3(.6, 0., .3), vec3(0., .1, .2), vec3(.5, .2, .25), vec3(0., .25, .25), vec3(.55, .65, .75));
 
 vec3 pal(float t) {
+  if (uPalette < 0) return clamp(uPalA + uPalB * cos(TAU * (uPalC * t + uPalD)), 0.0, 1.0);
   return clamp(PA[uPalette] + PB[uPalette] * cos(TAU * (PC[uPalette] * t + PD[uPalette])), 0.0, 1.0);
 }
 
@@ -96,6 +103,15 @@ mat3 camera(vec3 ro, vec3 ta, float roll) {
   vec3 u = normalize(cross(w, vec3(sin(roll), cos(roll), 0.0)));
   vec3 v = cross(u, w);
   return mat3(u, v, w);
+}
+
+// The view ray d (camera space) turned by the viewer's look: yaw to the
+// right, pitch up.
+vec3 looked(vec3 d) {
+  if (uLook.z < 0.5) return d;
+  d.yz = rot(-uLook.y) * d.yz;
+  d.xz = rot(-uLook.x) * d.xz;
+  return d;
 }
 
 // The screen point, -1..1 on the short side.
@@ -268,11 +284,12 @@ float tunnelD(vec3 p) {
 }
 
 vec3 scene(vec2 uv) {
-  float z = uTime * (0.45 + 0.35 * uEnergy) + 0.7 * uPush;
+  bool steered = uLook.z > 0.5;
+  float z = steered ? uLook.w : uTime * (0.45 + 0.35 * uEnergy) + 0.7 * uPush;
   vec3 ro = vec3(path(z), z);
   vec3 ta = vec3(path(z + 1.0), z + 1.0);
-  mat3 cam = camera(ro, ta, uTime * 0.12 + 0.6 * sin(uTime * 0.07));
-  vec3 rd = cam * normalize(vec3(uv, 1.3 - 0.12 * uSurge));
+  mat3 cam = camera(ro, ta, steered ? 0.0 : uTime * 0.12 + 0.6 * sin(uTime * 0.07));
+  vec3 rd = cam * looked(normalize(vec3(uv, 1.3 - 0.12 * uSurge)));
 
   float x = 0.0, d = 0.0, glow = 0.0;
   vec4 orb;
@@ -543,10 +560,11 @@ float flesh(vec3 p) {
 }
 
 vec3 scene(vec2 uv) {
-  float z = uTime * (0.35 + 0.3 * uEnergy) + 0.45 * uPush;
+  bool steered = uLook.z > 0.5;
+  float z = steered ? uLook.w : uTime * (0.35 + 0.3 * uEnergy) + 0.45 * uPush;
   vec3 ro = vec3(path(z), z);
-  mat3 cam = camera(ro, vec3(path(z + 1.0), z + 1.0), 0.3 * sin(uTime * 0.1));
-  vec3 rd = cam * normalize(vec3(uv, 1.2 - 0.1 * uSurge));
+  mat3 cam = camera(ro, vec3(path(z + 1.0), z + 1.0), steered ? 0.0 : 0.3 * sin(uTime * 0.1));
+  vec3 rd = cam * looked(normalize(vec3(uv, 1.2 - 0.1 * uSurge)));
   float x = 0.0, d = 0.0;
   int n = steps(40.0, 100.0), i;
   bool hit = false;
@@ -634,7 +652,7 @@ float reefD(vec3 p) {
 vec3 scene(vec2 uv) {
   vec3 ro = uEye;
   mat3 cam = camera(ro, ro + uAhead, 0.0);
-  vec3 rd = cam * normalize(vec3(uv * rot(uTime * 0.05), 1.1 - 0.06 * uSurge));
+  vec3 rd = cam * looked(normalize(vec3(uv * rot(uLook.z > 0.5 ? 0.0 : uTime * 0.05), 1.1 - 0.06 * uSurge)));
   float x = 0.0, d = 0.0;
   vec4 orb;
   int n = steps(50.0, 120.0), i;
@@ -651,16 +669,16 @@ vec3 scene(vec2 uv) {
   vec3 p = ro + rd * x;
   vec2 e = vec2(0.0005, 0.0);
   vec3 nor = normalize(vec3(reefD(p + e.xyy) - reefD(p - e.xyy), reefD(p + e.yxy) - reefD(p - e.yxy), reefD(p + e.yyx) - reefD(p - e.yyx)));
-  float ao = pow(1.0 - float(i) / float(n), 1.5);
+  float ao = 0.3 + 0.7 * pow(1.0 - float(i) / float(n), 1.5);
   vec3 base = pal(orb.w * 0.5 + orb.x * 0.3 + uVar.w + uTime * 0.01);
   vec3 L = normalize(vec3(0.5, 0.8, -0.3));
   float dif = max(dot(nor, L), 0.0) * 0.7 + 0.3 * max(dot(nor, -rd), 0.0);
   float rim = pow(1.0 - max(dot(nor, -rd), 0.0), 4.0);
-  vec3 col = base * (0.1 + 0.9 * dif) * ao + pal(orb.w + 0.5 + uVar.w) * rim * 0.3 * ao;
+  vec3 col = base * (0.25 + 0.9 * dif) * ao + pal(orb.w + 0.5 + uVar.w) * rim * 0.4 * ao;
   float polyp = exp(-orb.y * 12.0);
   col += pal(0.15 + uVar.w + uBeats * 0.02) * polyp * (0.2 + 0.8 * uPerc + 0.6 * uLead) * ao;
   col *= 1.0 + 0.4 * uKick;
-  return mix(fog, col, exp(-x * 0.6));
+  return mix(fog, col, exp(-x * 0.4));
 }
 `;
 

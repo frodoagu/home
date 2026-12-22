@@ -59,8 +59,7 @@ describe("search engines", () => {
     }
   });
 
-  it("only the sampler is indexed, not the visuals window or the 404", () => {
-    expect(file("visuals.html")).toContain('<meta name="robots" content="noindex" />');
+  it("only the sampler is indexed, not the 404", () => {
     expect(file("public/404.html")).toContain('<meta name="robots" content="noindex" />');
   });
 });

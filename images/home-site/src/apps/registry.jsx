@@ -1,7 +1,7 @@
 import { Activity, AudioWaveform, BellRing, Cable, GitBranch, GlobeLock, Home, LayoutDashboard, Lightbulb, Network, ScrollText, Shield, Sparkles, Zap } from "lucide-react";
 import NeutralCurrentVisualizer from "./NeutralCurrentVisualizer";
-import MandelbrotExplorer from "./MandelbrotExplorer";
-import BalancedAudio from "./BalancedAudio";
+import FractalLab from "./fractal-lab/FractalLab";
+import BalancedAudioVisualizer from "./BalancedAudioVisualizer";
 
 /* -------------------------------------------------------------------------
  * Filter categories — the identity facets shown as chips on the landing.
@@ -36,6 +36,9 @@ export const getCategoryLabel = (key, language) =>
  *   Component   the React component rendered at /app/<slug>
  *   href        instead of Component: an app hosted on its own subdomain; the
  *               card links out (new tab) and there is no /app/<slug> route
+ *   modes       optional: tabs past the first, each its own prerendered page
+ *               at /app/<slug>/<mode>, with its own title and description
+ *               (`index: false` keeps one out of search engines)
  * ---------------------------------------------------------------------- */
 export const apps = [
   {
@@ -54,19 +57,49 @@ export const apps = [
     Component: NeutralCurrentVisualizer,
   },
   {
-    slug: "mandelbrot",
-    title: { es: "Mandelbrot", en: "Mandelbrot", pt: "Mandelbrot", fr: "Mandelbrot" },
+    slug: "fractal-lab",
+    title: { es: "Fractal Lab", en: "Fractal Lab", pt: "Fractal Lab", fr: "Fractal Lab" },
     description: {
-      es: "Explora el fractal con zoom infinito, colores vibrantes y lugares emblematicos.",
-      en: "Explore the fractal with infinite zoom, vivid colors, and iconic locations.",
-      pt: "Explore o fractal com zoom infinito, cores vibrantes e lugares emblemáticos.",
-      fr: "Explore la fractale avec un zoom infini, des couleurs vives et des lieux emblématiques.",
+      es: "El conjunto de Mandelbrot en 2D con zoom profundo, el Mandelbulb en 3D y visuales que siguen la música.",
+      en: "The Mandelbrot set in 2D with deep zoom, the Mandelbulb in 3D and visuals that follow the music.",
+      pt: "O conjunto de Mandelbrot em 2D com zoom profundo, o Mandelbulb em 3D e visuais que seguem a música.",
+      fr: "L'ensemble de Mandelbrot en 2D avec un zoom profond, le Mandelbulb en 3D et des visuels qui suivent la musique.",
     },
-    categories: ["mate"],
+    categories: ["mate", "music"],
     tag: { es: "Fractal", en: "Fractal", pt: "Fractal", fr: "Fractal" },
     icon: Sparkles,
     accent: "#c026d3",
-    Component: MandelbrotExplorer,
+    Component: FractalLab,
+    modes: {
+      "3d": {
+        title: { es: "3D", en: "3D", pt: "3D", fr: "3D" },
+        description: {
+          es: "Volá alrededor del Mandelbulb y por dentro de túneles, giroides y arrecifes fractales, con la cámara en tus manos.",
+          en: "Fly around the Mandelbulb and through fractal tunnels, gyroids and reefs, with the camera in your hands.",
+          pt: "Voe ao redor do Mandelbulb e por dentro de túneis, giroides e recifes fractais, com a câmera nas suas mãos.",
+          fr: "Vole autour du Mandelbulb et à travers des tunnels, des gyroïdes et des récifs fractals, la caméra en main.",
+        },
+      },
+      visuales: {
+        title: { es: "Visuales", en: "Visuals", pt: "Visuais", fr: "Visuels" },
+        description: {
+          es: "Fractales, mandalas y texturas orgánicas que siguen la música: la de Trance Lab o la que escucha el micrófono.",
+          en: "Fractals, mandalas and organic textures that follow the music: Trance Lab's, or whatever the microphone hears.",
+          pt: "Fractais, mandalas e texturas orgânicas que seguem a música: a do Trance Lab ou a que o microfone ouve.",
+          fr: "Fractales, mandalas et textures organiques qui suivent la musique : celle de Trance Lab ou celle qu'entend le microphone.",
+        },
+      },
+      ajustes: {
+        title: { es: "Ajustes", en: "Settings", pt: "Ajustes", fr: "Réglages" },
+        description: {
+          es: "La paleta, la calidad, el movimiento y el estrobo de Fractal Lab, para las tres vistas.",
+          en: "Fractal Lab's palette, quality, motion and strobe, for all three views.",
+          pt: "A paleta, a qualidade, o movimento e o estrobo do Fractal Lab, para as três vistas.",
+          fr: "La palette, la qualité, le mouvement et le stroboscope de Fractal Lab, pour les trois vues.",
+        },
+        index: false,
+      },
+    },
   },
   {
     slug: "psy-sampler",
@@ -96,7 +129,7 @@ export const apps = [
     tag: { es: "Audio", en: "Audio", pt: "Áudio", fr: "Audio" },
     icon: Cable,
     accent: "#22d3ee",
-    Component: BalancedAudio,
+    Component: BalancedAudioVisualizer,
   },
 ];
 

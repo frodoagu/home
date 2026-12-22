@@ -1,20 +1,20 @@
 import { describe, it, expect } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import BalancedAudio from "./BalancedAudio";
+import BalancedAudioVisualizer from "./BalancedAudioVisualizer";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 
 const renderApp = (language = "es") =>
   render(
     <LanguageProvider initialLanguage={language}>
-      <BalancedAudio />
+      <BalancedAudioVisualizer />
     </LanguageProvider>,
   );
 
 const badge = () => screen.getByRole("status");
 const snr = () => Number(badge().textContent.match(/-?\d+/)[0]);
 
-describe("BalancedAudio", () => {
+describe("BalancedAudioVisualizer", () => {
   it("starts unbalanced and gains a lot of SNR on a balanced line", async () => {
     renderApp();
     const before = snr();

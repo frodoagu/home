@@ -116,7 +116,7 @@ export function createRenderer(canvas, { sceneIds, level = 0.75 } = {}) {
       final: link(gl, FINAL),
     };
     targets = null;
-    sims = createSims({ gl, link: (fs, vs) => link(gl, fs, vs), use, sampler, setAll, target: (w, h, o) => target(gl, w, h, o), release, draw });
+    sims = createSims({ gl, link: (fs, vs) => link(gl, fs, vs), bind, sampler, setAll, target: (w, h, o) => target(gl, w, h, o), release, draw });
     painted = new Set();
   }
 
@@ -125,7 +125,7 @@ export function createRenderer(canvas, { sceneIds, level = 0.75 } = {}) {
     gl.deleteFramebuffer(t.fb);
   }
 
-  function use(p, name) {
+  function bind(p, name) {
     if (!p.checked) {
       check(gl, p, name);
       p.checked = true;
@@ -213,7 +213,7 @@ export function createRenderer(canvas, { sceneIds, level = 0.75 } = {}) {
       const p = programs.scenes[look.id];
       const own = { ...shared, uPalette: look.palette, uVar: look.vars };
       const state = sims?.has(look.id) ? sims.advance(look.id, own, seconds, !painted.has(look.id)) : null;
-      use(p, look.id);
+      bind(p, look.id);
       setAll(p, own);
       if (state) sampler(p, "uState", STATE_UNIT, state);
       draw(into);
@@ -226,11 +226,11 @@ export function createRenderer(canvas, { sceneIds, level = 0.75 } = {}) {
     // Bloom: the scene's bright parts at a quarter size, blurred twice each
     // way, the second time twice as wide.
     const [b0, b1] = targets.bloom;
-    use(programs.bloom, "bloom");
+    bind(programs.bloom, "bloom");
     sampler(programs.bloom, "uTex", 0, targets.scene);
     set(programs.bloom, "uTexel", [1 / targets.scene.w, 1 / targets.scene.h]);
     draw(b0);
-    use(programs.blur, "blur");
+    bind(programs.blur, "blur");
     for (const spread of [1, 2]) {
       sampler(programs.blur, "uTex", 0, b0);
       set(programs.blur, "uDir", [spread / b0.w, 0]);
@@ -243,7 +243,7 @@ export function createRenderer(canvas, { sceneIds, level = 0.75 } = {}) {
     const out = targets.feed[flip];
     const last = targets.feed[1 - flip];
     const { post: pp, final } = programs;
-    use(pp, "post");
+    bind(pp, "post");
     sampler(pp, "uScene", 0, targets.scene);
     sampler(pp, "uPrev", 1, previous ? targets.prev : targets.scene);
     sampler(pp, "uFeed", 2, last);
@@ -257,7 +257,7 @@ export function createRenderer(canvas, { sceneIds, level = 0.75 } = {}) {
     });
     draw(out);
 
-    use(final, "final");
+    bind(final, "final");
     sampler(final, "uTex", 0, out);
     setAll(final, { uTexel: [1 / out.w, 1 / out.h], uRes: [canvas.width, canvas.height], uTime: uniforms.uTime, uGrain: post.uGrain ?? 0 });
     draw(null);

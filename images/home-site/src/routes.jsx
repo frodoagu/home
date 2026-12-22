@@ -6,5 +6,6 @@ import NotFound from "./NotFound";
 export const routes = [
   { path: "/", element: <Landing /> },
   { path: "/app/:slug", element: <AppHost /> },
+  { path: "/app/:slug/:mode", element: <AppHost /> },
   { path: "*", element: <NotFound /> },
 ];

@@ -94,6 +94,12 @@ images/              Dockerfiles + build contexts for CI-built container images 
                      links (`privateLinks`) gated by client-side Google sign-in (src/auth/).
                      Pure logic lives in plain .js modules next to each component (mandelbrot.js,
                      neutralCurrent.js, auth.js) and is unit-tested with Vitest (*.test.js[x]).
+                     Fractal Lab (src/apps/fractal-lab/, /app/fractal-lab, formerly /app/mandelbrot:
+                     agu-spa 301s it) has tabs as registry `modes` (/app/<slug>/<mode>): 2D
+                     (WebGL2 float32 while gpuFits(), then the CPU in doubles), 3D (Mandelbulb
+                     explorer + flights through the show's scenes), Visuales (the music show,
+                     moved here from psy-sampler; Trance Lab opens it in a window and feeds it
+                     by postMessage) and Ajustes. See docs/fractal-lab.md.
                      Prerendered per route at build (scripts/prerender.js, metadata in src/seo.js):
                      nginx serves app/<slug>.html (its app/<slug>.md twin to `Accept: text/markdown`)
                      and real 404s, no SPA fallback.
@@ -118,11 +124,10 @@ images/              Dockerfiles + build contexts for CI-built container images 
                      default, high = also each sound's insert/echo (dress.js TWEAKS),
                      max = high + each sound's ROLE and the user's own description
                      of it (ws.descriptions, the editor's "Para la IA" field).
-                     🌀 Visuals (src/visuals/, WebGL2, second page visuals.html): raymarched
-                     fractals, mandalas, organic textures and two float-texture simulations
-                     (src/visuals/sims.js: reaction-diffusion, physarum) synced to
-                     engine.listen() events, or to another window (BroadcastChannel) or the
-                     microphone.
+                     🌀 Visuals: opens Fractal Lab's Visuales tab on agu.com.ar in a window
+                     (src/visuals/launch.js) and posts it engine.listen() events + levels
+                     through window.opener (src/visuals/feed.js); the show's code lives in
+                     home-site. /visuals.html 301s there.
   psy-sync/          Cloud save for psy.agu.com.ar (Bun + bun:sqlite, no deps) AND its Dockerfile:
                      any Google account signs in (ID token verified server-side, own HMAC
                      cookie), one opaque JSON workspace + the user's uploaded audio samples
@@ -748,11 +753,7 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   pad (a bare kick/bass/perc mix lives one bar at most). Bar overlays (the
   build-up roll, a drop's silenced kick/bass bars, bass cuts, fills) live in
   `feed()` one bar at a time and never reach storage. The tone hp/lp pair is always in the insert
-  chain (an identity when open) so an autopilot ride never swaps chains. Visuals: never
-  add a beat envelope (`uKick`, `uBass`...) to a position, zoom or warp in a
-  shader — it snaps out and slides back (a broken boomerang); motion rides
-  `uPush` (only forward, braking by friction, src/visuals/motion.js) and
-  swells ride `uSurge`; envelopes are for light. All UI text lives in `src/i18n/{es,en,pt}.js`
+  chain (an identity when open) so an autopilot ride never swaps chains. All UI text lives in `src/i18n/{es,en,pt}.js`
   (same shape, enforced by a test). One browser runs ONE sampler (`src/tabs.js`): the tab in use holds a
   Web Lock and the app mounts only once a new tab steals it (the notice
   asks first); the robbed tab stops, flushes and reloads. Don't mount the app
@@ -827,6 +828,22 @@ kubeconfig           Cluster kubeconfig (gitignored secrets live out-of-band).
   the linked accounts' APIs are fetched by the page: their origins must be in
   the CSP (`ai.connectSrc`). An API key stays in `psy-sampler:ai`, never in the
   workspace, a link or psy-sync. See docs/psy-sampler.md.
+- **home-site Fractal Lab — the visuals window hears Trance Lab only through
+  `window.opener`.** The sites are different origins, so `launch.js` opens it
+  WITHOUT `noopener`, and neither nginx may send `Cross-Origin-Opener-Policy:
+  same-origin` (opener → null, the show never hears the sampler). The window
+  takes messages only from `source === opener` with an origin `isSampler()`
+  accepts (psy + `pr-<n>-psy` previews; a new sampler host goes there), and the
+  feed posts only to `VISUALS_URL`'s origin. In a shader, never add a beat
+  envelope (`uKick`, `uBass`...) to a position, zoom or warp: it snaps out and
+  slides back (a broken boomerang). Motion rides `uPush` (only forward, braking
+  by friction, `visuals/motion.js`), swells ride `uSurge`, envelopes are for
+  light. Each WebGL view gets a NEW canvas per mount (`mountCanvas` in `gl.js`):
+  StrictMode's second effect run on a canvas whose context `destroy()` lost
+  gets no context back, and `gl.js` ignores the late `webglcontextlost` of a
+  context it destroyed itself. `bulbDE`/`march()` (space/mandelbulb.js) and
+  `reefAt()` (visuals/flight.js) are JS copies of shader distance estimates:
+  keep each in step with its GLSL. See docs/fractal-lab.md.
 - **psy-sampler-previews — forks must never deploy, and the generator can't
   tell.** The GitHub PR generator filters on labels/branch/title only, with no
   fork flag. So the gate is the `psy-preview` label, added only by

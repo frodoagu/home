@@ -4,7 +4,8 @@
   style attributes. media-src takes blob: for the silent track that holds the
   media session (src/mediaKeys.js). connect-src adds the ✨ AI's LM Studio
   endpoints and the linked accounts' APIs (ai.connectSrc). A new third-party origin must be added here or it is blocked.
-  No Cross-Origin-Opener-Policy: same-origin would cut the sign-in popup off.
+  No Cross-Origin-Opener-Policy: same-origin would cut off the sign-in popup
+  and the Fractal Lab window 🌀 opens, which hears the engine through opener.
 */}}
 {{- $connect := concat (list "'self'" "https://accounts.google.com/gsi/") (.Values.ai.connectSrc | default list) }}
 {{- $csp := list
@@ -85,12 +86,17 @@ data:
             try_files $uri =404;
         }
 
+        # The visuals moved to Fractal Lab on agu.com.ar (🌀 opens them there):
+        # a TV or a bookmark still on the old page follows them.
+        location = /visuals.html {
+            return 301 https://agu.com.ar/app/fractal-lab/visuales;
+        }
+
         error_page 404 /404.html;
 
         # Every HTML page load ends here (`/` and /<lang>/ via an internal
-        # redirect; the visuals' window asks for its own page by name), so the
-        # pages' security headers live in this block: nginx drops server-level
-        # add_header in any location that sets its own.
+        # redirect), so the pages' security headers live in this block: nginx
+        # drops server-level add_header in any location that sets its own.
         location ~ \.html$ {
             add_header Cache-Control "no-cache, no-store, must-revalidate";
             add_header Vary Accept;

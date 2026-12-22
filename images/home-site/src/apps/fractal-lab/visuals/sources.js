@@ -3,64 +3,57 @@
 // returns what came in since the last one. quiet() says nothing plays there
 // right now, and withIdle() fills those stretches with the idle metronome.
 //
-//   engineSource   the sampler in this same tab, straight off its engine
-//   channelSource  the sampler in another window (feed.js)
-//   micSource      the room, through the microphone (listen.js)
-//   idleSource     nothing: a metronome so the show still moves
+//   openerSource  Trance Lab, in the window that opened this one (its 🌀)
+//   micSource     the room, through the microphone (listen.js)
+//   idleSource    nothing: a metronome so the show still moves
 
-import { CHANNEL, HELLO_MS, fromWall } from "./feed.js";
 import { bandsOf, createListener } from "./listen.js";
 import { IDLE_BPM } from "./stage.js";
 
-const SILENT_MS = 4000; // the other window counts as gone after this long without a word
+export const HELLO_MS = 1500; // Trance Lab's feed posts while hellos keep coming
+const SILENT_MS = 4000; // the sampler counts as gone after this long without a word
+const TIMED = ["time", "end"];
 
-export function engineSource(engine) {
-  let inbox = [];
-  const unlisten = engine.listen((e) => {
-    const out = { ...e, time: engine.perfTimeOf(e.time) };
-    if (typeof e.end === "number") out.end = engine.perfTimeOf(e.end);
-    inbox.push(out);
-  });
-  let freq = null;
-  return {
-    kind: "sampler",
-    poll() {
-      const out = inbox;
-      inbox = [];
-      const analyser = engine.levels();
-      if (analyser) {
-        freq ??= new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteFrequencyData(freq);
-        out.push({ kind: "levels", ...bandsOf(freq, analyser.context.sampleRate) });
-      }
-      return out;
-    },
-    live: () => true,
-    quiet: () => !engine.isRunning(),
-    stop: unlisten,
-  };
+// Trance Lab and its pull-request previews; any localhost while developing.
+const SAMPLER = /^https:\/\/(?:pr-\d+-)?psy\.agu\.com\.ar$/;
+const LOCAL = /^http:\/\/localhost:\d+$/;
+export const isSampler = (origin, dev = Boolean(import.meta.env?.DEV)) => SAMPLER.test(origin) || (dev && LOCAL.test(origin));
+
+/** `event` with its wall-clock ms (the sampler sends them so) on this page's performance.now(). */
+export function fromWall(event, origin) {
+  const out = { ...event };
+  for (const key of TIMED) if (typeof out[key] === "number") out[key] -= origin;
+  return out;
 }
 
-export function channelSource({ Channel = globalThis.BroadcastChannel, origin = performance.timeOrigin } = {}) {
-  if (!Channel) return null;
-  const channel = new Channel(CHANNEL);
+/**
+ * The sampler that opened this window, or null when nothing did. It says
+ * hello to its opener every HELLO_MS, and takes events only from that
+ * window and only from a sampler's origin: anyone may open this page.
+ */
+export function openerSource({ opener = globalThis.opener, target = globalThis, origin = performance.timeOrigin, trusted = isSampler } = {}) {
+  if (!opener) return null;
   let inbox = [];
   let heard = -Infinity;
   let playing = false;
-  channel.onmessage = ({ data }) => {
+  const onMessage = ({ source, origin: from, data }) => {
+    if (source !== opener || !trusted(from)) return;
     heard = performance.now();
     if (data?.type === "events" && Array.isArray(data.events)) {
       if (typeof data.playing === "boolean") playing = data.playing;
       for (const e of data.events) {
-        if (e?.kind === "hit" || e?.kind === "bar") playing = true;
-        if (e?.kind === "stop") playing = false;
+        if (typeof e?.kind !== "string") continue;
+        if (e.kind === "hit" || e.kind === "bar") playing = true;
+        if (e.kind === "stop") playing = false;
         inbox.push(fromWall(e, origin));
       }
     } else if (data?.type === "levels") {
       inbox.push({ kind: "levels", low: +data.low || 0, mid: +data.mid || 0, high: +data.high || 0 });
     }
   };
-  const hello = () => channel.postMessage("hello");
+  target.addEventListener("message", onMessage);
+  // A hello carries nothing, so it may go to whatever origin opened us.
+  const hello = () => opener.postMessage({ type: "hello" }, "*");
   hello();
   const timer = setInterval(hello, HELLO_MS);
   return {
@@ -74,7 +67,7 @@ export function channelSource({ Channel = globalThis.BroadcastChannel, origin = 
     quiet: () => !playing || performance.now() - heard >= SILENT_MS,
     stop() {
       clearInterval(timer);
-      channel.close();
+      target.removeEventListener("message", onMessage);
     },
   };
 }

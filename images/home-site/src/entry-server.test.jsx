@@ -5,7 +5,7 @@ describe("render (prerender)", () => {
   it("la home sale con las apps públicas como links rastreables", () => {
     const html = render("/");
     expect(html).toContain("Corriente de Neutro");
-    expect(html).toContain('href="/app/mandelbrot"');
+    expect(html).toContain('href="/app/fractal-lab"');
     expect(html).toContain('href="https://psy.agu.com.ar"');
   });
 

@@ -1017,7 +1017,7 @@ export function mountApp(root, engine, opts = {}) {
       "div",
       { class: "topbar-end" },
       ...(flx4Btn ? [iconOnly(flx4Btn)] : []),
-      iconOnly(visualsButton(engine, tx.visuals)),
+      iconOnly(visualsButton(tx.visuals)),
       iconOnly(help.button),
       ...(account ? [account.node] : []),
       language,

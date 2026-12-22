@@ -2,7 +2,7 @@
  * Balanced vs unbalanced audio lines, kept apart from React so it can be
  * tested. Every conductor carries a linear mix of one signal and a few
  * interference waveforms, so the model returns COEFFICIENTS (volts per
- * normalized waveform); BalancedAudio.jsx turns them into plots and sound.
+ * normalized waveform); BalancedAudioVisualizer.jsx turns them into plots and sound.
  *
  * Coupling:
  *  - electric (dimmer, phone): lands on every exposed conductor; a grounded

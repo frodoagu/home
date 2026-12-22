@@ -117,7 +117,7 @@ function useMonitor(signalKind, gains, volume) {
   return { playing, start, stop };
 }
 
-export default function BalancedAudio() {
+export default function BalancedAudioVisualizer() {
   const { language } = useLanguage();
   const t = (es, en, pt, fr) => pick(language, es, en, pt, fr);
 

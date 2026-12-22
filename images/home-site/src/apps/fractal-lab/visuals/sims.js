@@ -29,7 +29,7 @@ export function stepsFor(rate, seconds, carry = 0) {
 }
 
 /**
- * `kit` is the renderer's plumbing: { gl, link, use, sampler, setAll, target,
+ * `kit` is the renderer's plumbing: { gl, link, bind, sampler, setAll, target,
  * release, draw }. Returns null where float targets can't be drawn into.
  */
 export function createSims(kit) {
@@ -63,7 +63,7 @@ export function createSims(kit) {
 
   function turing(sim, uniforms, steps, reset) {
     const p = programs.turing;
-    kit.use(p, "turing");
+    kit.bind(p, "turing");
     kit.setAll(p, uniforms);
     for (let i = 0; i < steps; i++) {
       kit.sampler(p, "uState", 0, sim.field[0]);
@@ -84,14 +84,14 @@ export function createSims(kit) {
       }
     }
     for (let i = 0; i < steps; i++) {
-      kit.use(agents, "physarum agents");
+      kit.bind(agents, "physarum agents");
       kit.setAll(agents, { ...uniforms, uReset: reset && i === 0 ? 1 : 0, uStep: (sim.count = (sim.count ?? 0) + 1) % 4096 });
       kit.sampler(agents, "uAgents", 0, sim.agents[0]);
       kit.sampler(agents, "uTrail", 1, sim.trail[0]);
       kit.draw(sim.agents[1]);
       sim.agents.reverse();
 
-      kit.use(deposit, "physarum deposit");
+      kit.bind(deposit, "physarum deposit");
       kit.sampler(deposit, "uAgents", 0, sim.agents[0]);
       kit.setAll(deposit, { uDeposit: 1 + 2 * uniforms.uKick });
       gl.bindFramebuffer(gl.FRAMEBUFFER, sim.trail[0].fb);
@@ -103,7 +103,7 @@ export function createSims(kit) {
       gl.bindVertexArray(null);
       gl.disable(gl.BLEND);
 
-      kit.use(diffuse, "physarum diffuse");
+      kit.bind(diffuse, "physarum diffuse");
       kit.sampler(diffuse, "uTrail", 0, sim.trail[0]);
       kit.draw(sim.trail[1]);
       sim.trail.reverse();
