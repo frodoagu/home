@@ -351,6 +351,10 @@ serves every entity's state at `/api/prometheus`.
   new series per entity each time. Data from before the label was dropped still
   has it, so panels aggregate (`max by (entity, friendly_name)`) instead of
   plotting the raw series.
+- **A sensor's attributes never get here.** The exporter writes numeric
+  attributes for switches only (`homeassistant_switch_attr_*`), so a number a
+  panel needs must be an entity's state. That is why the lock's counters are one
+  sensor each (`sensor.cerradura_abrio_huella`…), not attributes of one sensor.
 - **Unavailable entities drop out.** HA removes an entity's value series while
   it's `unavailable`/`unknown` and keeps only `homeassistant_entity_available 0`.
   The "hours on" panels count samples (`count_*_over_time(...) / 60`, one sample

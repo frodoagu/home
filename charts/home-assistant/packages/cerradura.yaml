@@ -73,8 +73,8 @@ template:
         availability: >-
           {{ states('sensor.cerradura_pestillo') in ['Lock', 'Unlock', 'LockTongueProtruding'] }}
 
-  # Running counts for Grafana: the total, and one attribute per way of opening
-  # and locking (HA's prometheus exports numeric attributes as gauges).
+  # Running counts for Grafana: the total, and one sensor per way of opening and
+  # locking. Not attributes: HA's prometheus exports a sensor's state only.
   - trigger:
       - platform: state
         entity_id:
@@ -96,24 +96,68 @@ template:
                if trigger.entity_id == 'event.cerradura_aperturas' else -1 }}
           alarma: "{{ trigger.entity_id == 'event.cerradura_alarmas' }}"
     sensor:
-      - name: Cerradura operaciones
+      - &contador
+        name: Cerradura operaciones
         unique_id: cerradura_operaciones
         default_entity_id: sensor.cerradura_operaciones
         icon: mdi:counter
         state_class: total_increasing
         state: "{{ this.state | int(0) + 1 }}"
-        attributes:
-          abrio_huella: "{{ this.attributes.abrio_huella | default(0) | int + (op == 7) | int }}"
-          abrio_clave: "{{ this.attributes.abrio_clave | default(0) | int + (op in [6, 10, 11]) | int }}"
-          abrio_app: "{{ this.attributes.abrio_app | default(0) | int + (op in [0, 4, 9]) | int }}"
-          abrio_mano: "{{ this.attributes.abrio_mano | default(0) | int + (op == 8) | int }}"
-          abrio_emergencia: "{{ this.attributes.abrio_emergencia | default(0) | int + (op == 16) | int }}"
-          trabo_mano: "{{ this.attributes.trabo_mano | default(0) | int + (op == 2) | int }}"
-          trabo_teclado: "{{ this.attributes.trabo_teclado | default(0) | int + (op == 17) | int }}"
-          trabo_app: "{{ this.attributes.trabo_app | default(0) | int + (op in [1, 3, 5]) | int }}"
-          trabo_sola: "{{ this.attributes.trabo_sola | default(0) | int + (op in [18, 19]) | int }}"
-          fallas: "{{ this.attributes.fallas | default(0) | int + (op in [20, 21]) | int }}"
-          alarmas: "{{ this.attributes.alarmas | default(0) | int + alarma | int }}"
+      - <<: *contador
+        name: Cerradura abrió con huella
+        unique_id: cerradura_abrio_huella
+        default_entity_id: sensor.cerradura_abrio_huella
+        state: "{{ this.state | int(0) + (op == 7) | int }}"
+      - <<: *contador
+        name: Cerradura abrió con clave
+        unique_id: cerradura_abrio_clave
+        default_entity_id: sensor.cerradura_abrio_clave
+        state: "{{ this.state | int(0) + (op in [6, 10, 11]) | int }}"
+      - <<: *contador
+        name: Cerradura abrió con la app
+        unique_id: cerradura_abrio_app
+        default_entity_id: sensor.cerradura_abrio_app
+        state: "{{ this.state | int(0) + (op in [0, 4, 9]) | int }}"
+      - <<: *contador
+        name: Cerradura abrió a mano
+        unique_id: cerradura_abrio_mano
+        default_entity_id: sensor.cerradura_abrio_mano
+        state: "{{ this.state | int(0) + (op == 8) | int }}"
+      - <<: *contador
+        name: Cerradura abrió de emergencia
+        unique_id: cerradura_abrio_emergencia
+        default_entity_id: sensor.cerradura_abrio_emergencia
+        state: "{{ this.state | int(0) + (op == 16) | int }}"
+      - <<: *contador
+        name: Cerradura trabó a mano
+        unique_id: cerradura_trabo_mano
+        default_entity_id: sensor.cerradura_trabo_mano
+        state: "{{ this.state | int(0) + (op == 2) | int }}"
+      - <<: *contador
+        name: Cerradura trabó con el teclado
+        unique_id: cerradura_trabo_teclado
+        default_entity_id: sensor.cerradura_trabo_teclado
+        state: "{{ this.state | int(0) + (op == 17) | int }}"
+      - <<: *contador
+        name: Cerradura trabó con la app
+        unique_id: cerradura_trabo_app
+        default_entity_id: sensor.cerradura_trabo_app
+        state: "{{ this.state | int(0) + (op in [1, 3, 5]) | int }}"
+      - <<: *contador
+        name: Cerradura trabó sola
+        unique_id: cerradura_trabo_sola
+        default_entity_id: sensor.cerradura_trabo_sola
+        state: "{{ this.state | int(0) + (op in [18, 19]) | int }}"
+      - <<: *contador
+        name: Cerradura fallas
+        unique_id: cerradura_fallas
+        default_entity_id: sensor.cerradura_fallas
+        state: "{{ this.state | int(0) + (op in [20, 21]) | int }}"
+      - <<: *contador
+        name: Cerradura alarmas
+        unique_id: cerradura_alarmas
+        default_entity_id: sensor.cerradura_alarmas
+        state: "{{ this.state | int(0) + alarma | int }}"
 
   # Times the door was opened, for Grafana: most stay open under a minute, so the
   # door's 1-min scrape can't count them.

@@ -1494,10 +1494,13 @@ adds:
   to catch a wrong one.
 - The kitchen and living ACs switch off with the door open: see
   [Front door open](#front-door-open).
-- `sensor.cerradura_operaciones`, a running count for Grafana: the total, and
-  one attribute per way of opening (`abrio_huella`, `_clave`, `_app`, `_mano`,
-  `_emergencia`) and locking (`trabo_mano`, `_teclado`, `_app`, `_sola`), plus
-  `fallas` and `alarmas`.
+- Running counts for Grafana: `sensor.cerradura_operaciones` (the total), one
+  sensor per way of opening (`sensor.cerradura_abrio_huella`, `_clave`, `_app`,
+  `_mano`, `_emergencia`) and locking (`sensor.cerradura_trabo_mano`,
+  `_teclado`, `_app`, `_sola`), plus `sensor.cerradura_fallas` and
+  `sensor.cerradura_alarmas`. Not attributes of one sensor: HA's prometheus
+  doesn't export a sensor's attributes
+  ([monitoring](monitoring.md#home-assistant-metrics)).
 - `sensor.puerta_principal_veces_abierta`, how many times the door was opened,
   locked or not, for Grafana. Two openings in three last under a minute, under
   the 1-min scrape, so HA counts them itself.

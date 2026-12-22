@@ -3224,7 +3224,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "round((sum(increase(homeassistant_sensor_attr_abrio_huella{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_clave{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_app{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_mano{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_attr_abrio_emergencia{entity=\"sensor.cerradura_operaciones\"}[$__range])) or vector(0)))",
+          "expr": "round((sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_huella\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_clave\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_app\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_mano\"}[$__range])) or vector(0)) + (sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_emergencia\"}[$__range])) or vector(0)))",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -3288,7 +3288,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "round(sum(increase(homeassistant_sensor_attr_alarmas{entity=\"sensor.cerradura_operaciones\"}[$__range]))) or vector(0)",
+          "expr": "round(sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_alarmas\"}[$__range]))) or vector(0)",
           "legendFormat": "",
           "refId": "A",
           "instant": true,
@@ -3573,7 +3573,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_abrio_huella{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_huella\"}[1d]))",
           "legendFormat": "Huella",
           "refId": "A",
           "interval": "1d"
@@ -3583,7 +3583,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_abrio_clave{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_clave\"}[1d]))",
           "legendFormat": "Clave",
           "refId": "B",
           "interval": "1d"
@@ -3593,7 +3593,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_abrio_app{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_app\"}[1d]))",
           "legendFormat": "App",
           "refId": "C",
           "interval": "1d"
@@ -3603,7 +3603,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_abrio_mano{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_mano\"}[1d]))",
           "legendFormat": "A mano, de adentro",
           "refId": "D",
           "interval": "1d"
@@ -3613,7 +3613,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_abrio_emergencia{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_abrio_emergencia\"}[1d]))",
           "legendFormat": "Emergencia",
           "refId": "E",
           "interval": "1d"
@@ -3674,7 +3674,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_trabo_sola{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_trabo_sola\"}[1d]))",
           "legendFormat": "Sola",
           "refId": "A",
           "interval": "1d"
@@ -3684,7 +3684,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_trabo_mano{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_trabo_mano\"}[1d]))",
           "legendFormat": "A mano",
           "refId": "B",
           "interval": "1d"
@@ -3694,7 +3694,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_trabo_teclado{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_trabo_teclado\"}[1d]))",
           "legendFormat": "Teclado",
           "refId": "C",
           "interval": "1d"
@@ -3704,7 +3704,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sum(increase(homeassistant_sensor_attr_trabo_app{entity=\"sensor.cerradura_operaciones\"}[1d]))",
+          "expr": "sum(increase(homeassistant_sensor_state{entity=\"sensor.cerradura_trabo_app\"}[1d]))",
           "legendFormat": "App",
           "refId": "D",
           "interval": "1d"
