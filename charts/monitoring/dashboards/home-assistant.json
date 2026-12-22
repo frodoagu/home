@@ -2217,7 +2217,7 @@
     {
       "type": "bargauge",
       "title": "Horas en «sí»",
-      "description": "En el rango elegido.",
+      "description": "En el rango elegido. «Casa vacía» son las horas de «Casa ocupada» en «no».",
       "fieldConfig": {
         "defaults": {
           "unit": "suffix: h",
@@ -2254,7 +2254,7 @@
             "type": "prometheus",
             "uid": "${DS_PROM}"
           },
-          "expr": "sort_desc(sum by (friendly_name) (count_eq_over_time(homeassistant_binary_sensor_state{entity=~\"binary_sensor\\\\.(fede_en_casa|irupe_en_casa|casa_ocupada|chicos_noche)\"}[$__range], 1)) / 60)",
+          "expr": "sort_desc((sum by (friendly_name) (count_eq_over_time(homeassistant_binary_sensor_state{entity=~\"binary_sensor\\\\.(fede_en_casa|irupe_en_casa|casa_ocupada|chicos_noche)\"}[$__range], 1)) or label_replace(sum(count_eq_over_time(homeassistant_binary_sensor_state{entity=\"binary_sensor.casa_ocupada\"}[$__range], 0)), \"friendly_name\", \"Casa vacía\", \"\", \"\")) / 60)",
           "legendFormat": "{{friendly_name}}",
           "refId": "A",
           "instant": true,
