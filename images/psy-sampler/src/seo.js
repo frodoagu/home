@@ -69,6 +69,33 @@ export function pageHtml(html, id) {
   );
 }
 
+/** One page for agents that send `Accept: text/markdown`, written as
+ * <page>/index.md (charts/psy-sampler's nginx picks it): the lede and the
+ * page's foot (`about`). JSON strings are valid YAML in the frontmatter. */
+export function markdown(id) {
+  const tx = DICTS[id ?? DEFAULT_PAGE];
+  const { title, description } = tx.seo;
+  const { about } = tx;
+  return [
+    "---",
+    ...Object.entries({ title, description, url: urlOf(id) }).map(([key, value]) => `${key}: ${JSON.stringify(value)}`),
+    "---",
+    "",
+    `# ${NAME}`,
+    "",
+    tx.lede,
+    "",
+    `## ${about.title}`,
+    "",
+    ...about.text.flatMap((text) => [text, ""]),
+    `## ${about.faqTitle}`,
+    "",
+    ...about.faq.flatMap(([question, answer]) => [`### ${question}`, "", answer, ""]),
+    LANGS.map((l) => `[${DICTS[l].langName}](${urlOf(l)})`).join(" · "),
+    "",
+  ].join("\n");
+}
+
 export function sitemap() {
   const alternates = [
     ...LANGS.map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${urlOf(l)}" />`),

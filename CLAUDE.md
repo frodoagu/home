@@ -103,7 +103,8 @@ images/              Dockerfiles + build contexts for CI-built container images 
   psy-sampler/       Trance Lab (formerly Psy Layers DAW) at psy.agu.com.ar, a live music DAW (Vite + vanilla JS,
                      Web Audio, no runtime deps) AND its Dockerfile. One page per language for search
                      engines (/es/ /en/ /pt/ /fr/ + `/` as x-default, hreflang; src/seo.js + the
-                     seo-pages plugin in vite.config.js, text in each dictionary's `seo`/`about`): the
+                     seo-pages plugin in vite.config.js, text in each dictionary's `seo`/`about`;
+                     each page's index.md twin goes to `Accept: text/markdown`): the
                      address's language wins over the saved one, and a language change moves the address. Pure logic in src/audio/{timing,patterns,music}.js and
                      src/selection.js; voices/engine tested against a fake AudioContext
                      (src/test/fakeAudio.js). Own devDeps (Vite 8 / Vitest 5), not home-site's.

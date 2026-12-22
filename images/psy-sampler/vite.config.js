@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import { LANGS, pathLang } from "./src/i18n/index.js";
-import { pageHtml, sitemap } from "./src/seo.js";
+import { markdown, pageHtml, sitemap } from "./src/seo.js";
 
 // Static SPA built to ./dist, baked into an nginx image (see Dockerfile) and
 // served by the psy-sampler chart at psy.agu.com.ar. Each build gets an id,
@@ -15,7 +15,8 @@ export default defineConfig(({ command }) => {
       {
         // `/` gets the x-default head and, under `npm run dev`, /<lang>/ its
         // own; the build adds a copy of the page per language
-        // (/en/index.html...) and the sitemap.
+        // (/en/index.html...), a Markdown twin of each (index.md,
+        // /en/index.md...) and the sitemap.
         name: "seo-pages",
         enforce: "post",
         transformIndexHtml(html, { filename, originalUrl = "" }) {
@@ -24,6 +25,9 @@ export default defineConfig(({ command }) => {
         generateBundle(_, bundle) {
           const page = String(bundle["index.html"].source);
           for (const id of LANGS) this.emitFile({ type: "asset", fileName: `${id}/index.html`, source: pageHtml(page, id) });
+          for (const id of [null, ...LANGS]) {
+            this.emitFile({ type: "asset", fileName: id ? `${id}/index.md` : "index.md", source: markdown(id) });
+          }
           this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemap() });
         },
       },

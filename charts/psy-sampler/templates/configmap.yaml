@@ -30,7 +30,19 @@ data:
   # As in charts/agu-spa: pages are never cached (a deploy is picked up on the
   # next load), content-hashed assets are immutable, and an unknown path is a
   # real 404 rather than the page, so search engines never index a soft 404.
+  # A request with `Accept: text/markdown` (an AI agent) gets the page's
+  # index.md twin, written by the same build, instead of its index.html.
   default.conf: |
+    map $http_accept $page_ext {
+        default           .html;
+        "~*text/markdown" .md;
+    }
+
+    # Appended to mime.types: this file is included in the same http block.
+    types {
+        text/markdown md;
+    }
+
     server {
         listen       80;
         listen       [::]:80;
@@ -44,7 +56,9 @@ data:
         real_ip_header   CF-Connecting-IP;
 
         root   {{ .Values.contentRoot }};
-        index  index.html;
+        index  index$page_ext index.html;
+        charset       utf-8;
+        charset_types text/markdown;
 
         # Lightweight health endpoint for k8s probes.
         location = /healthz {
@@ -73,12 +87,13 @@ data:
 
         error_page 404 /404.html;
 
-        # Every page load ends here (`/` and /<lang>/ via an internal
+        # Every HTML page load ends here (`/` and /<lang>/ via an internal
         # redirect; the visuals' window asks for its own page by name), so the
         # pages' security headers live in this block: nginx drops server-level
         # add_header in any location that sets its own.
         location ~ \.html$ {
             add_header Cache-Control "no-cache, no-store, must-revalidate";
+            add_header Vary Accept;
             add_header Content-Security-Policy "{{ $csp }}" always;
             add_header X-Content-Type-Options nosniff always;
             # Neither Cloudflare nor Traefik sends it; this host only, no preload.
@@ -86,6 +101,12 @@ data:
             {{- range .Values.ai.originTrials }}
             add_header Origin-Trial "{{ . }}" always;
             {{- end }}
+        }
+
+        location ~ \.md$ {
+            add_header Cache-Control "no-cache, no-store, must-revalidate";
+            add_header Vary Accept;
+            add_header X-Content-Type-Options nosniff always;
         }
 
         # The build id an open page polls to notice a deploy (src/update.js):
@@ -108,5 +129,5 @@ data:
         gzip            on;
         gzip_vary       on;
         gzip_min_length 1024;
-        gzip_types      text/plain text/css application/javascript application/json image/svg+xml;
+        gzip_types      text/plain text/markdown text/css application/javascript application/json image/svg+xml;
     }

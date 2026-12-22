@@ -2911,7 +2911,16 @@ link lands in the same language.
   (`absolute_redirect off`, so the Location stays relative behind Traefik).
   Every `.html` gets the CSP and the other page headers. A new dictionary
   needs its code in that redirect's regex.
-- `public/` ships `robots.txt`; `visuals.html` and `404.html` are `noindex`.
+- **Markdown for agents.** The plugin also emits a Markdown twin of each page
+  (`index.md`, `<lang>/index.md`: `markdown()` in `src/seo.js`, the lede plus
+  the `about` block and FAQ). A request whose `Accept` names `text/markdown`
+  gets it as `text/markdown; charset=utf-8`, with `Vary: Accept`: nginx's
+  `index index$page_ext index.html`, where a `map` on `$http_accept` sets the
+  extension. Cloudflare's own Markdown for Agents needs a Pro plan; this is the
+  origin doing it, as on agu.com.ar (docs/agu-spa.md).
+- `public/` ships `robots.txt`, which also declares the
+  [Content Signals](https://contentsignals.org) policy (`search=yes,
+  ai-input=yes, ai-train=no`); `visuals.html` and `404.html` are `noindex`.
   The `agu.com.ar` Domain property in Search Console covers this host; submit
   `https://psy.agu.com.ar/sitemap.xml` there. Previews sit behind google-auth,
   so a crawler only ever sees the sign-in redirect.
