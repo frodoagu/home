@@ -9,9 +9,21 @@ data:
   #  - every route is a real file (/app/<slug> -> app/<slug>.html), and any
   #    other path is a real 404 serving 404.html, so crawlers never index a
   #    soft 404 and robots.txt/sitemap.xml are never answered with the SPA.
+  #  - a request with `Accept: text/markdown` (an AI agent) gets the page's .md
+  #    twin, written by the same prerender, instead of its HTML.
   #  - hashed build assets are cached aggressively; pages are never cached so
   #    new deploys are picked up immediately.
   default.conf: |
+    map $http_accept $page_ext {
+        default           .html;
+        "~*text/markdown" .md;
+    }
+
+    # Appended to mime.types: this file is included in the same http block.
+    types {
+        text/markdown md;
+    }
+
     server {
         listen       80;
         listen       [::]:80;
@@ -22,6 +34,8 @@ data:
 
         root   {{ .Values.content.root }};
         index  index.html;
+        charset       utf-8;
+        charset_types text/markdown;
 
         # Lightweight health endpoint for k8s probes (no SPA fallback needed).
         location = /healthz {
@@ -33,13 +47,15 @@ data:
         # Pages, robots.txt and sitemap.xml are never cached so deploys take
         # effect immediately.
         location = / {
-            try_files /index.html =404;
+            try_files /index$page_ext /index.html =404;
             add_header Cache-Control "no-cache, no-store, must-revalidate";
+            add_header Vary Accept;
         }
 
         location / {
-            try_files $uri $uri.html =404;
+            try_files $uri $uri$page_ext $uri.html =404;
             add_header Cache-Control "no-cache, no-store, must-revalidate";
+            add_header Vary Accept;
         }
 
         error_page 404 /404.html;
@@ -58,7 +74,7 @@ data:
         gzip            on;
         gzip_vary       on;
         gzip_min_length 1024;
-        gzip_types      text/plain text/css application/javascript application/json image/svg+xml;
+        gzip_types      text/plain text/markdown text/css application/javascript application/json image/svg+xml;
     }
 {{- if eq .Values.content.source "configMap" }}
   # Placeholder served only when content.source == configMap.

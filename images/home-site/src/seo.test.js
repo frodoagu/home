@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { apps } from "./apps/registry";
-import { headTags, notFoundPage, pages, sitemap, SITE_URL } from "./seo";
+import { headTags, markdown, notFoundPage, pages, sitemap, SITE_URL } from "./seo";
 
 describe("pages", () => {
   it("lista la home y cada app propia, no las de otro subdominio", () => {
@@ -48,6 +48,30 @@ describe("headTags", () => {
     const html = headTags(notFoundPage);
     expect(html).toContain('<meta name="robots" content="noindex" />');
     expect(html).not.toContain("canonical");
+  });
+});
+
+describe("markdown", () => {
+  it("la home lista cada app con su URL, propia o de otro subdominio", () => {
+    const md = markdown(pages()[0]);
+    for (const app of apps) {
+      const url = app.href || `${SITE_URL}/app/${app.slug}`;
+      expect(md).toContain(`](${url}): `);
+    }
+  });
+
+  it("cada página abre con un frontmatter YAML que aguanta los dos puntos", () => {
+    for (const page of pages()) {
+      const [, front, body] = markdown(page).match(/^---\n([\s\S]*?)\n---\n\n([\s\S]*)$/);
+      const fields = Object.fromEntries(
+        front.split("\n").map((line) => {
+          const i = line.indexOf(": ");
+          return [line.slice(0, i), JSON.parse(line.slice(i + 2))];
+        }),
+      );
+      expect(fields).toEqual({ title: page.title, description: page.description, url: SITE_URL + page.path });
+      expect(body).toMatch(/^# \S/);
+    }
   });
 });
 

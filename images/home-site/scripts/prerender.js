@@ -4,6 +4,8 @@
 //   /            -> dist/index.html
 //   /app/<slug>  -> dist/app/<slug>.html   (nginx: try_files $uri.html)
 //   unknown      -> dist/404.html          (served with a 404 status)
+// Each page also gets a .md twin (dist/index.md, dist/app/<slug>.md) that
+// nginx serves to `Accept: text/markdown`.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,7 +16,7 @@ const server = join(root, "dist-server");
 
 // Production React/Router builds: the dev ones warn about every useLayoutEffect.
 process.env.NODE_ENV = "production";
-const { render, pages, notFoundPage, headTags, sitemap } = await import(
+const { render, pages, notFoundPage, headTags, markdown, sitemap } = await import(
   pathToFileURL(join(server, "entry-server.js")).href
 );
 
@@ -34,7 +36,9 @@ function write(file, page) {
 }
 
 for (const page of pages()) {
-  write(page.path === "/" ? "index.html" : `${page.path.slice(1)}.html`, page);
+  const base = page.path === "/" ? "index" : page.path.slice(1);
+  write(`${base}.html`, page);
+  writeFileSync(join(dist, `${base}.md`), markdown(page));
 }
 write("404.html", notFoundPage);
 writeFileSync(join(dist, "sitemap.xml"), sitemap(pages()));

@@ -5,7 +5,7 @@ import { routes } from "./routes";
 import { AuthProvider } from "./auth/AuthProvider";
 import { LanguageProvider } from "./i18n/LanguageProvider";
 
-export { headTags, notFoundPage, pages, sitemap } from "./seo";
+export { headTags, markdown, notFoundPage, pages, sitemap } from "./seo";
 
 // Build-time render of one route, signed out and in Spanish (scripts/prerender.js).
 export function render(path) {

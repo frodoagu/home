@@ -124,7 +124,11 @@ The site is prerendered at build time (`images/home-site/scripts/prerender.js`):
 `npm run build` bundles `src/entry-server.jsx` for Node and renders every route
 to its own HTML file, signed out and in Spanish, with that page's `<title>`,
 description, canonical URL, Open Graph tags and JSON-LD (`src/seo.js`). It also
-writes `sitemap.xml`; `robots.txt` is static in `public/`. In the browser
+writes `sitemap.xml` and a Markdown twin of each page (`index.md`,
+`app/<slug>.md`, from `markdown()` in `src/seo.js`) for AI agents.
+`robots.txt` is static in `public/` and declares the
+[Content Signals](https://contentsignals.org) policy (`search=yes,
+ai-input=yes, ai-train=no`). In the browser
 `main.jsx` mounts with `createRoot` and replaces that markup, since language and
 session are per browser.
 
@@ -132,6 +136,12 @@ The nginx config (`templates/configmap.yaml`) serves those files as-is:
 
 - **One file per route:** `/` is `index.html` and `/app/<slug>` is
   `app/<slug>.html` (`try_files $uri $uri.html`). There is no SPA fallback.
+- **Markdown for agents:** a request whose `Accept` names `text/markdown` gets
+  the page's `.md` twin as `text/markdown; charset=utf-8` (a `map` on
+  `$http_accept` picks the extension), with `Vary: Accept`. Cloudflare's own
+  Markdown for Agents conversion needs a Pro plan; this is the origin doing it.
+  Both this and the Content Signals line are checked by Cloudflare's
+  Agent Readiness Diagnostics.
 - **Real 404s:** any other path (an unknown slug, a trailing slash, a typo)
   gets `404.html` with a **404 status**, so Google never indexes a soft 404 and
   `robots.txt`/`sitemap.xml` can't be answered with the SPA.

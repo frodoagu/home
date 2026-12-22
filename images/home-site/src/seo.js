@@ -26,6 +26,8 @@ const NOT_FOUND = { es: "No encontrado", en: "Not found", pt: "Não encontrado",
 
 const AUTHOR = { "@type": "Person", name: "Federico Agú", url: `${SITE_URL}/`, sameAs: [LINKEDIN_URL] };
 
+const appUrl = (app) => app.href || `${SITE_URL}/app/${app.slug}`;
+
 export const homeTitle = (language) => `${SITE_NAME} · ${localizeText(TAGLINE, language)}`;
 export const appTitle = (app, language) => `${localizeText(app.title, language)} · ${SITE_NAME}`;
 export const notFoundTitle = (language) => `${localizeText(NOT_FOUND, language)} · ${SITE_NAME}`;
@@ -44,6 +46,13 @@ export function pages() {
       inLanguage: "es",
       author: AUTHOR,
     },
+    body: [
+      `# ${SITE_NAME}`,
+      `${localizeText(TAGLINE, "es")}, self-hosted en un Raspberry Pi.`,
+      "## Apps",
+      apps.map((app) => `- [${localizeText(app.title, "es")}](${appUrl(app)}): ${localizeText(app.description, "es")}`).join("\n"),
+      `Autor: [${AUTHOR.name}](${LINKEDIN_URL})`,
+    ],
   };
   const tools = apps
     .filter((app) => app.Component)
@@ -56,12 +65,18 @@ export function pages() {
         "@type": "WebApplication",
         name: localizeText(app.title, "es"),
         description: localizeText(app.description, "es"),
-        url: `${SITE_URL}/app/${app.slug}`,
+        url: appUrl(app),
         operatingSystem: "Web",
         browserRequirements: "Requires JavaScript",
         isAccessibleForFree: true,
         author: AUTHOR,
       },
+      body: [
+        `# ${localizeText(app.title, "es")}`,
+        localizeText(app.description, "es"),
+        `Es una herramienta interactiva: se usa en el navegador, con JavaScript, en ${appUrl(app)}.`,
+        `Más herramientas en [${SITE_NAME}](${SITE_URL}/).`,
+      ],
     }));
   return [home, ...tools];
 }
@@ -97,6 +112,21 @@ export function headTags(page) {
     tags.push(`<script type="application/ld+json">${json}</script>`);
   }
   return tags.join("\n    ");
+}
+
+// The page for agents that send `Accept: text/markdown`, written next to its
+// HTML as <page>.md (charts/agu-spa's nginx picks it). JSON strings are valid
+// YAML, so the frontmatter survives a colon in a description.
+export function markdown(page) {
+  const frontmatter = { title: page.title, description: page.description, url: SITE_URL + page.path };
+  return [
+    "---",
+    ...Object.entries(frontmatter).map(([key, value]) => `${key}: ${JSON.stringify(value)}`),
+    "---",
+    "",
+    page.body.join("\n\n"),
+    "",
+  ].join("\n");
 }
 
 export function sitemap(list) {

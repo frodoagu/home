@@ -17,7 +17,8 @@ the Dockerfile that bakes it into an nginx image. Deployed by
 
 - **Prerender**: `npm run build` also renders every route to static HTML
   (`scripts/prerender.js`, metadata in [`src/seo.js`](src/seo.js)) and writes
-  `sitemap.xml`, so crawlers get content without running JS. See
+  `sitemap.xml`, so crawlers get content without running JS. Each page also
+  gets a `.md` twin that nginx serves to `Accept: text/markdown`. See
   [docs/agu-spa.md](../../docs/agu-spa.md#routing-caching--search-engines).
 - **Sliders**: the mouse wheel nudges any `<input type="range">` under the
   pointer, in every app ([`src/wheelRange.js`](src/wheelRange.js), installed in
