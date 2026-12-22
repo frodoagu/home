@@ -669,16 +669,16 @@ vec3 scene(vec2 uv) {
   vec3 p = ro + rd * x;
   vec2 e = vec2(0.0005, 0.0);
   vec3 nor = normalize(vec3(reefD(p + e.xyy) - reefD(p - e.xyy), reefD(p + e.yxy) - reefD(p - e.yxy), reefD(p + e.yyx) - reefD(p - e.yyx)));
-  float ao = pow(1.0 - float(i) / float(n), 1.5);
+  float ao = 0.3 + 0.7 * pow(1.0 - float(i) / float(n), 1.5);
   vec3 base = pal(orb.w * 0.5 + orb.x * 0.3 + uVar.w + uTime * 0.01);
   vec3 L = normalize(vec3(0.5, 0.8, -0.3));
   float dif = max(dot(nor, L), 0.0) * 0.7 + 0.3 * max(dot(nor, -rd), 0.0);
   float rim = pow(1.0 - max(dot(nor, -rd), 0.0), 4.0);
-  vec3 col = base * (0.1 + 0.9 * dif) * ao + pal(orb.w + 0.5 + uVar.w) * rim * 0.3 * ao;
+  vec3 col = base * (0.25 + 0.9 * dif) * ao + pal(orb.w + 0.5 + uVar.w) * rim * 0.4 * ao;
   float polyp = exp(-orb.y * 12.0);
   col += pal(0.15 + uVar.w + uBeats * 0.02) * polyp * (0.2 + 0.8 * uPerc + 0.6 * uLead) * ao;
   col *= 1.0 + 0.4 * uKick;
-  return mix(fog, col, exp(-x * 0.6));
+  return mix(fog, col, exp(-x * 0.4));
 }
 `;
 
