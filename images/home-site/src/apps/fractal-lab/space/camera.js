@@ -3,7 +3,7 @@
 // flights through the show's scenes look around off the path's heading.
 // Drags move the world under the finger, not the camera.
 
-export const MIN_DIST = 2e-5; // float32 (the GPU) runs out of digits closer in
+export const MIN_DIST = 2e-3; // ~1300× from HOME: closer in, float32 (the GPU) turns the surface to grain
 export const MAX_DIST = 8;
 const MAX_PITCH = 1.5; // just short of the pole, where yaw stops meaning anything
 const MAX_LOOK = 1.2;

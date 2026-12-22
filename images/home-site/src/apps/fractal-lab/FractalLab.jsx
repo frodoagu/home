@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react";
 import Plane from "./plane/Plane";
 import Space from "./space/Space";
 import Visuals from "./visuals/Visuals";
-import Settings from "./Settings";
+import SettingsTab from "./SettingsTab";
 import { localizeText, useLanguage } from "../../i18n/LanguageProvider";
 
 /* -------------------------------------------------------------------------
@@ -19,7 +19,7 @@ const TABS = [
   { mode: undefined, label: { es: "2D", en: "2D", pt: "2D", fr: "2D" }, Tab: Plane },
   { mode: "3d", label: { es: "3D", en: "3D", pt: "3D", fr: "3D" }, Tab: Space },
   { mode: "visuales", label: { es: "Visuales", en: "Visuals", pt: "Visuais", fr: "Visuels" }, Tab: Visuals },
-  { mode: "ajustes", label: { es: "Ajustes", en: "Settings", pt: "Ajustes", fr: "Réglages" }, Tab: Settings },
+  { mode: "ajustes", label: { es: "Ajustes", en: "Settings", pt: "Ajustes", fr: "Réglages" }, Tab: SettingsTab },
 ];
 
 const SUBTITLE = {

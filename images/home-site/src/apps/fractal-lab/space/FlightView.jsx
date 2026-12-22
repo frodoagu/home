@@ -101,6 +101,11 @@ export default function FlightView({ id }) {
             uBeat: (time * 2) % 1,
             uBar: ((time * 2) / 4) % 1,
             uEnergy: 0.35,
+            // No music: the glows the lead, the hats and the beat light in the
+            // show burn steady instead, or the gyroid and the reef go dark.
+            uMusic: 1,
+            uLead: 0.3,
+            uPerc: 0.3,
             uLow: [0.2, 0.2, 0.2],
             uShake: [0, 0, 0],
             uEye: fl?.eye ?? [0, 0, 0],

@@ -1,7 +1,7 @@
 import { Activity, AudioWaveform, BellRing, Cable, GitBranch, GlobeLock, Home, LayoutDashboard, Lightbulb, Network, ScrollText, Shield, Sparkles, Zap } from "lucide-react";
 import NeutralCurrentVisualizer from "./NeutralCurrentVisualizer";
 import FractalLab from "./fractal-lab/FractalLab";
-import BalancedAudio from "./BalancedAudio";
+import BalancedAudioVisualizer from "./BalancedAudioVisualizer";
 
 /* -------------------------------------------------------------------------
  * Filter categories — the identity facets shown as chips on the landing.
@@ -129,7 +129,7 @@ export const apps = [
     tag: { es: "Audio", en: "Audio", pt: "Áudio", fr: "Audio" },
     icon: Cable,
     accent: "#22d3ee",
-    Component: BalancedAudio,
+    Component: BalancedAudioVisualizer,
   },
 ];
 

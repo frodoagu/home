@@ -24,7 +24,7 @@ The site's build, tests and deploy are the usual ones ([agu-spa.md](agu-spa.md))
 | `/app/fractal-lab` | 2D | `plane/` |
 | `/app/fractal-lab/3d` | 3D | `space/` |
 | `/app/fractal-lab/visuales` | Visuals | `visuals/` |
-| `/app/fractal-lab/ajustes` | Settings (`noindex`, not in the sitemap) | `Settings.jsx` |
+| `/app/fractal-lab/ajustes` | Settings (`noindex`, not in the sitemap) | `SettingsTab.jsx` |
 
 A tab is a **mode** of the registry entry (`modes` in `registry.jsx`), routed at
 `/app/:slug/:mode`. `AppHost` shows `NotFound` for a mode the app doesn't list,
@@ -91,7 +91,7 @@ show's scenes (fractal tunnel, gyroid flesh, fractal reef).
 `mandelbulb.js`, rendering in `bulbGl.js`):
 
 - **Camera**: an orbit around a target, z up (`yaw`, `pitch`, `dist`, from
-  `MIN_DIST` 2e-5 to `MAX_DIST` 8). Drag rotates. The wheel or a pinch zooms
+  `MIN_DIST` 2e-3, about 1300× closer than the start, to `MAX_DIST` 8; closer in, float32 turns the surface to grain). Drag rotates. The wheel or a pinch zooms
   toward the target. Right drag, shift-drag or two fingers pan. A double click
   marches a ray in JS (`march()` over `bulbDE`, a copy of the shader's
   distance estimate) and makes the surface it hits the new target, so you can

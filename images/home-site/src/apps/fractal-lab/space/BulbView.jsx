@@ -7,7 +7,7 @@ import { mountCanvas } from "../gl";
 import { PALETTES, exportDims } from "../plane/mandelbrot";
 import { QUALITIES, useSettings } from "../settings";
 import { Card, Choice, ExportButton, IconBtn, PalettePicker, Slider } from "../ui";
-import { exportTab } from "../exportTab";
+import { exportTab, runTasks } from "../exportTab";
 import { useLanguage } from "../../../i18n/LanguageProvider";
 
 // The Mandelbulb explorer: drag to turn it, wheel or pinch to come closer,
@@ -236,15 +236,15 @@ export default function BulbView() {
     const tab = exportTab("Mandelbulb 4K", W, H);
     const run = gl.exporter(viewRef.current, W, H);
     setExportPct(0);
-    const step = () => {
+    runTasks(() => {
       const { done, canvas: out } = run.step();
       setExportPct(Math.round(done * 100));
-      if (done < 1) return void requestAnimationFrame(step);
+      if (done < 1) return false;
       if (out) tab.show(out, () => setExportPct(null));
       else setExportPct(null);
       drawRef.current(); // the export used the GPU's state: put the view back
-    };
-    requestAnimationFrame(step);
+      return true;
+    });
   };
 
   const fmt = (v) => v.toFixed(Math.max(3, Math.min(8, Math.ceil(-Math.log10(orbit.dist)) + 3)));

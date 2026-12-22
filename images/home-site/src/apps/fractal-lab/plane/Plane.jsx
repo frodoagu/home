@@ -17,7 +17,7 @@ import { createPlaneGl } from "./planeGl";
 import { mountCanvas } from "../gl";
 import { useSettings } from "../settings";
 import { Card, Choice, ExportButton, IconBtn, PalettePicker, Slider } from "../ui";
-import { exportTab } from "../exportTab";
+import { exportTab, runTasks } from "../exportTab";
 import { localizeText, useLanguage } from "../../../i18n/LanguageProvider";
 
 /* -------------------------------------------------------------------------
@@ -273,14 +273,12 @@ export default function Plane() {
         py = next;
       }
       setExportPct(Math.round((py / H) * 100));
-      if (py < H) {
-        requestAnimationFrame(step);
-        return;
-      }
+      if (py < H) return false;
       octx.putImageData(img, 0, 0);
       tab.show(off, () => setExportPct(null));
+      return true;
     };
-    requestAnimationFrame(step);
+    runTasks(step);
   }, [exportPct]);
 
   const zoomLevel = INITIAL_SPAN / view.span;

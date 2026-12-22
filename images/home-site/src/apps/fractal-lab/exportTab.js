@@ -27,3 +27,18 @@ export function exportTab(title, w, h) {
     },
   };
 }
+
+/**
+ * Calls step() until it returns true, each call a task of its own. An
+ * export runs while its tab is in front, and a page left behind gets its
+ * animation frames and timers throttled to about one a second (or none at
+ * all), while messages keep coming.
+ */
+export function runTasks(step) {
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    if (step()) channel.port1.close();
+    else channel.port2.postMessage(null);
+  };
+  channel.port2.postMessage(null);
+}

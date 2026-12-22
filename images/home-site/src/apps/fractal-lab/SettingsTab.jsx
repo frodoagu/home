@@ -76,7 +76,7 @@ const TEXT = {
   },
 };
 
-export default function Settings() {
+export default function SettingsTab() {
   const { language } = useLanguage();
   const txt = TEXT[language];
   const [settings, update] = useSettings();
