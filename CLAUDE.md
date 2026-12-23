@@ -956,6 +956,25 @@ isn't cosmetic — it drives the automated tag/release pipeline, and it's enforc
   real baseline; the implicit no-tag baseline would create nothing under
   `default_bump: false`); the first release is **`v1.0.0`**.
 
+## Repo security settings (GitHub side, not in git)
+
+They apply to the repo, so a workflow that is fine in git can still be refused:
+
+- **Actions policy `owner only`** (Settings > Actions > Policies): only `frodoagu`
+  starts workflows, and only through `push`, `pull_request` or
+  `workflow_dispatch`. A new event (`schedule`...) or a bot must be added there
+  first. Outsiders' PRs get no CI at all.
+- **Allowed actions**: GitHub's own plus a list of third-party ones, all pinned to a
+  full commit SHA. A new third-party action goes on that list first
+  (`gh api repos/frodoagu/home/actions/permissions/selected-actions`).
+- **Rulesets**: `main` can't be deleted or force-pushed, `v*` tags can't be moved
+  or deleted. Secret scanning blocks pushes that carry a known token format.
+- **No Actions secrets.** Any workflow on any branch of the repo can read
+  repository secrets, so a credential CI needs goes in an environment limited to
+  `main`. Never use `pull_request_target`.
+- None of this stops a stolen token of the owner's: it can push to `main`, which
+  Argo CD deploys, and an admin one can undo the settings.
+
 ## Deploying
 
 ArgoCD picks up commits automatically (`syncPolicy.automated`, prune + selfHeal).

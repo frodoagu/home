@@ -59,6 +59,7 @@ jobs:
           # The PR's own commit, not GitHub's merge with main: the preview
           # renders the chart from the PR branch, so the image matches it.
           ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
       - name: 🧰 Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0

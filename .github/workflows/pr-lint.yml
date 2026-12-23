@@ -38,6 +38,7 @@ jobs:
           # Through env, not inline: the title is user input.
           TITLE: ${{ github.event.pull_request.title }}
           ERROR: ${{ steps.lint.outputs.error_message }}
+          TYPE: ${{ steps.lint.outputs.type }}
         run: |
           {
             echo "## 🔤 PR title"
@@ -45,7 +46,7 @@ jobs:
             echo "\`${TITLE}\`"
             echo ""
             if [ "${{ steps.lint.outcome }}" = "success" ]; then
-              echo "✅ Valid Conventional Commit (type \`${{ steps.lint.outputs.type }}\`)."
+              echo "✅ Valid Conventional Commit (type \`${TYPE}\`)."
             else
               echo "❌ Not a Conventional Commit. Rename the PR, e.g. \`feat: …\`, \`fix: …\`, \`docs: …\`."
               if [ -n "$ERROR" ]; then
