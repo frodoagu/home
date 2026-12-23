@@ -13,7 +13,7 @@ image:
   pullPolicy: IfNotPresent
   # Managed by Argo CD Image Updater. Starts as the mutable tag; gets pinned to
   # `latest@sha256:<digest>` on the first reconcile.
-  tag: "latest@sha256:41003f0ff64cc7b34a5d6a0246e6c1351630b09b643f01228ed4b46393ac0111"
+  tag: "latest@sha256:a4aded0d61d6b68c066b10a4c2a44446a31484044c9f48c62462d05fded838dd"
 # Pull secret(s) for the private GHCR image. Create out-of-band (never commit):
 #   kubectl -n agu-spa create secret docker-registry ghcr-creds \
 #     --docker-server=ghcr.io \
